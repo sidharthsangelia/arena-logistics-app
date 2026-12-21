@@ -79,6 +79,16 @@ const TOKEN_FALLBACK_TTL_MS = 10 * 60_000;
 /** The exact message SpeedoPost returns for a token it will not accept. */
 const INVALID_TOKEN_MESSAGE = "invalid token";
 
+/**
+ * Every call carries a timeout, and the write limit sits well inside the
+ * 60-second budget of the Inngest route (app/api/inngest/route.ts). Without
+ * one, a hung CreateOrder is killed by the platform instead of failing here,
+ * and the booking job then sees a step that died rather than this client's
+ * "outcome unknown" error, which is the one that stops a second order.
+ */
+const READ_TIMEOUT_MS = 15_000;
+const WRITE_TIMEOUT_MS = 25_000;
+
 // --- ERRORS -------------------------------------------------------------------
 
 export class SpeedoPostApiError extends Error {
@@ -196,6 +206,7 @@ async function authenticate(): Promise<string> {
   }
 
   const res = await fetch(`${BASE_URL}${AUTH_PATH}`, {
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     method: "POST",
     headers: { "Content-Type": "application/json", accept: "application/json" },
     body: JSON.stringify({ userId: USER_ID, password: PASSWORD }),
@@ -355,6 +366,9 @@ async function send<T>(
   }
 
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(
+      method === "POST" ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS,
+    ),
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -592,6 +606,7 @@ export async function printLabel(
     url.searchParams.set("awb", awb);
 
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
       method: "GET",
       headers: { Authorization: `Bearer ${token}`, accept: "*/*" },
       cache: "no-store",

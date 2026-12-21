@@ -481,7 +481,10 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
     url: string,
     awb: string,
   ): Promise<{ bytes: Uint8Array; mimeType: string }> {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
+    });
     if (!res.ok) {
       throw new BookingAdapterError(
         VENDOR_ID,
