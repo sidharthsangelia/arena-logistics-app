@@ -20,6 +20,7 @@
 import { bookingAdapterRegistry } from "../core/registry";
 import { ShipmozoBookingAdapter } from "./shipmozo/shipmozo.booking.adapter";
 import { SpeedoPostBookingAdapter } from "./speedopost/speedopost.booking.adapter";
+import { DelipackBookingAdapter } from "./delipack/delipack.booking.adapter";
 
 bookingAdapterRegistry.register(new ShipmozoBookingAdapter());
 
@@ -48,9 +49,14 @@ bookingAdapterRegistry.register(new ShipmozoBookingAdapter());
  */
 bookingAdapterRegistry.register(new SpeedoPostBookingAdapter());
 
-// ↓ Future domestic vendors — add as needed
-// import { DelhiveryBookingAdapter } from "./delhivery/delhivery.booking.adapter";
-// bookingAdapterRegistry.register(new DelhiveryBookingAdapter());
+/**
+ * DELIPACK, BOOKABLE SINCE 2026-12-21. Delhivery B2B LTL on Delipack's account,
+ * through their Delhivery-compatible API. Books on whichever of our two
+ * Delipack accounts quoted (the account key rides on courierId). Like
+ * SpeedoPost, its manifest cannot be looked up by our reference, so an
+ * ambiguous create failure is not retried; see the adapter header.
+ */
+bookingAdapterRegistry.register(new DelipackBookingAdapter());
 
 export { bookingAdapterRegistry };
 

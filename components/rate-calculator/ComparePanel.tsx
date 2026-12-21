@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { RateQuote } from "@/lib/types";
 import { useAppStore } from "@/store";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
-import { aramexAccountShortLabel } from "@/lib/aramex/accountKeys";
+import { sourcingAccountShortLabel } from "@/lib/rates/sourcingAccountLabels";
 import { displayServiceName } from "@/lib/branding/serviceName";
 import { fmt } from "@/utils/helpers";
 
@@ -114,10 +114,10 @@ export default function ComparePanel() {
                 {isArena && (
                   <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400 mb-1">
                     {q.vendorName}
-                    {aramexAccountShortLabel(q.courierId) && (
+                    {sourcingAccountShortLabel(q.courierId) && (
                       <span className="text-slate-400/80">
                         {" · "}
-                        {aramexAccountShortLabel(q.courierId)}
+                        {sourcingAccountShortLabel(q.courierId)}
                       </span>
                     )}
                   </p>

@@ -63,7 +63,7 @@ import { carrierBrand } from "@/lib/carrierLogo";
 import type { RateVariant } from "./rateVariants";
 import { RATE_VARIANTS } from "./rateVariants";
 import { brandServiceName } from "@/lib/branding/serviceName";
-import { groupQuotesByCourier, type CourierGroup } from "@/lib/rates/courierGroups";
+import { arenaVendorFamily, groupQuotesByCourier, type CourierGroup } from "@/lib/rates/courierGroups";
 
 // ---------------------------------------------------------------------------
 // Component
@@ -194,6 +194,9 @@ export default function RateResultsList({
         brandServiceNames && !isArena
           ? brandServiceName(q.productName)
           : q.productName,
+      // Staff see each sourcing vendor's freight on its own card. See
+      // arenaVendorFamily in lib/rates/courierGroups.ts.
+      familyOverride: isArena ? arenaVendorFamily : undefined,
     });
   }, [processed, mergeByCourier, variant, isArena]);
 

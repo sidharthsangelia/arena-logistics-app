@@ -70,6 +70,8 @@ const VENDOR_BRAND_RULES: readonly VendorBrandRule[] = [
   // "sKart", "Skart", "sKartedge", "sKart Express".
   { vendorId: "skart", token: "\\bs\\s?kart\\w*", whiteLabel: false },
   { vendorId: "speedopost", token: "\\bspeedo\\s?post\\w*", whiteLabel: false },
+  // Delipack also trades as LogiBuddy; both are its own brand.
+  { vendorId: "delipack", token: "\\b(?:logi\\s?buddy|deli\\s?pack)\\w*", whiteLabel: false },
 ];
 
 /**

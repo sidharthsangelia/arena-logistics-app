@@ -31,7 +31,7 @@
  */
 
 import { classifyServiceMode, type ServiceMode } from "@/lib/booking/serviceMode";
-import { courierFamily } from "./courierFamily";
+import { courierFamily, type CourierFamily } from "./courierFamily";
 
 /**
  * The minimum a quote must expose to be grouped. Structural rather than a
@@ -72,6 +72,14 @@ export interface GroupQuotesOptions<Q extends GroupableQuote> {
    * meaningless (an international list, where everything flies).
    */
   splitByMode?: boolean;
+  /**
+   * Put a quote in a family of the caller's choosing instead of the one read
+   * from its name. Return undefined to fall back to the name. Used by Arena
+   * views to keep a sourcing vendor on its own card (Delipack's Delhivery
+   * freight next to Delhivery's parcel slabs). Never pass a vendor-named
+   * family on a customer surface.
+   */
+  familyOverride?: (quote: Q) => CourierFamily | undefined;
 }
 
 /**
@@ -96,7 +104,7 @@ export function groupQuotesByCourier<Q extends GroupableQuote>(
 
   for (const quote of quotes) {
     const name = options.displayName(quote);
-    const family = courierFamily(name);
+    const family = options.familyOverride?.(quote) ?? courierFamily(name);
     const mode = splitByMode ? classifyServiceMode(name) : null;
     const key = mode ? `${family.key}::${mode}` : family.key;
 
@@ -143,4 +151,20 @@ export function compareQuotes(a: GroupableQuote, b: GroupableQuote): number {
   }
   if (a.vendorId !== b.vendorId) return a.vendorId < b.vendorId ? -1 : 1;
   return 0;
+}
+
+/**
+ * Arena-only family override: vendors whose service must not merge into a
+ * same-brand card. Delipack sells Delhivery's B2B freight (LTL, 10 to 20 kg
+ * minimum), which is a different product from Delhivery's parcel slabs quoted
+ * by Shipmozo and SpeedoPost. Merged, it hides behind the cheaper parcel rate,
+ * so staff never see what Delipack quoted. Customers keep the merged view.
+ */
+export function arenaVendorFamily(
+  quote: GroupableQuote,
+): CourierFamily | undefined {
+  if (quote.vendorId === "delipack") {
+    return { key: "vendor:delipack", label: "Delhivery Freight (Delipack)" };
+  }
+  return undefined;
 }

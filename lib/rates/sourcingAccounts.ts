@@ -36,19 +36,19 @@
  */
 
 import type { RateQuote } from "@/lib/rate-adapters/core/types";
-import { isAramexAccountKey } from "@/lib/aramex/accountKeys";
+import { isSourcingAccountKey } from "@/lib/rates/sourcingAccountLabels";
 
 /**
  * Is this quote one of several the same vendor gave us for the same product,
  * differing only by which of our contracts priced it?
  *
- * A registry of ONE today. It is a predicate rather than a list of vendor ids
- * because the thing that makes a quote collapsible is that its `courierId` is
- * an ARENA-INTERNAL account key rather than a vendor's own service id — and
- * that distinction is what the next multi-contract vendor will need too.
+ * Aramex and Delipack today (lib/rates/sourcingAccountLabels.ts). It is a
+ * predicate rather than a list of vendor ids because the thing that makes a
+ * quote collapsible is that its `courierId` is an ARENA-INTERNAL account key
+ * rather than a vendor's own service id.
  */
 function hasSourcingAccount(quote: RateQuote): boolean {
-  return isAramexAccountKey(quote.courierId);
+  return isSourcingAccountKey(quote.courierId);
 }
 
 /**

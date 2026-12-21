@@ -168,6 +168,8 @@ const FORBIDDEN_TOKENS = new Set([
   "skart",
   "speedopost",
   "speedo",
+  "logibuddy",
+  "delipack",
   "aramex",
   "dhl",
   "fedex",

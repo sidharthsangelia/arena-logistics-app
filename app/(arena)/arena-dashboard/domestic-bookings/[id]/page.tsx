@@ -26,6 +26,7 @@ import {
   ReceiptText,
   Bell,
   RefreshCw,
+  FileDown,
 } from "lucide-react";
 import { Suspense } from "react";
 import {
@@ -63,6 +64,8 @@ import {
   Field,
 } from "@/components/booking/arena/DetailPrimitives";
 import { toCollectionRow } from "@/lib/wallet/adminLedger";
+import { sourcingAccountLabel } from "@/lib/rates/sourcingAccountLabels";
+import { Button } from "@/components/ui/button";
 import { getArenaAuth } from "@/utils/arena-auth";
 import {
   DOMESTIC_DOC_CONFIGS,
@@ -701,6 +704,12 @@ export default async function DomesticBookingDetailPage({
                 value={s.domesticCourierOrderId}
               />
               <Field label="AWB" value={s.domesticAwbNumber} />
+              {sourcingAccountLabel(s.selectedCourierId) && (
+                <Field
+                  label="Vendor account"
+                  value={sourcingAccountLabel(s.selectedCourierId)}
+                />
+              )}
               <Field
                 label="Pushed to courier"
                 value={fmtDatetime(s.domesticCourierBookedAt)}
@@ -788,6 +797,29 @@ export default async function DomesticBookingDetailPage({
                   bookedAt: s.domesticCourierBookedAt?.toISOString() ?? null,
                 }}
               />
+              {/* Delhivery B2B documents, fetched live from Delipack. */}
+              {s.selectedVendorId === "delipack" && s.domesticAwbNumber && (
+                <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                  {(
+                    [
+                      ["lr_copy", "LR copy"],
+                      ["pod", "Proof of delivery"],
+                      ["label", "Re-print label"],
+                    ] as const
+                  ).map(([type, label]) => (
+                    <Button key={type} asChild variant="outline" size="sm">
+                      <a
+                        href={`/api/delipack/${s.id}/document?type=${type}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <FileDown className="size-3.5" />
+                        {label}
+                      </a>
+                    </Button>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 

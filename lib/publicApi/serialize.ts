@@ -31,7 +31,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { isAramexAccountKey } from "@/lib/aramex/accountKeys";
+import { isSourcingAccountKey } from "@/lib/rates/sourcingAccountLabels";
 import { brandServiceName, containsVendorBrand } from "@/lib/branding/serviceName";
 import type {
   CanonicalChargeBreakdown,
@@ -231,7 +231,7 @@ function publishableCourierId(
   courierId: string | null | undefined,
 ): string | null | undefined {
   if (courierId === undefined) return undefined;
-  if (isAramexAccountKey(courierId)) return undefined;
+  if (isSourcingAccountKey(courierId)) return undefined;
   return courierId;
 }
 

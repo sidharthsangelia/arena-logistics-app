@@ -16,6 +16,7 @@
 import { auth } from "@clerk/nextjs/server";
 
 import { getOrgMarkupPercent } from "@/utils/tenant";
+import { isArenaOrgId } from "@/lib/branding/isArenaOrg.server";
 import { checkRateLimit, rateLimitMessage } from "@/lib/rateLimit";
 import { getRates } from "@/lib/services/rate-calculator.service";
 import { domesticAdapterRegistry } from "@/lib/rate-adapters/vendors/domestic.index";
@@ -90,6 +91,9 @@ export async function getDomesticRatesAction(
       vendorIds: sanitisedVendorIds,
       markupPercent,
       registry: domesticAdapterRegistry,
+      // Staff see every Delipack account as its own row, as the international
+      // calculator does for Aramex contracts. Customers get the cheaper one.
+      showSourcingAccounts: isArenaOrgId(orgId),
     });
 
     return {

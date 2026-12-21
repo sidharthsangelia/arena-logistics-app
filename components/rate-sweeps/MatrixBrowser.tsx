@@ -14,7 +14,7 @@ import {
 import { carrierLabel } from "@/lib/rateSweep/carrier";
 import { SWEEP_COUNTRIES, WEIGHT_SLABS_KG } from "@/lib/rateSweep/config";
 import type { MatrixRow } from "@/lib/rateSweep/queries";
-import { aramexAccountShortLabel } from "@/lib/aramex/accountKeys";
+import { sourcingAccountShortLabel } from "@/lib/rates/sourcingAccountLabels";
 
 /**
  * The stored rates, filterable by lane, vendor and weight.
@@ -173,8 +173,8 @@ export function MatrixBrowser({
                           vendor and the same product at two prices — this is
                           the only thing that tells them apart. Renders nothing
                           for every other vendor. */}
-                      {aramexAccountShortLabel(row.courierId) ? (
-                        <Tag>{aramexAccountShortLabel(row.courierId)}</Tag>
+                      {sourcingAccountShortLabel(row.courierId) ? (
+                        <Tag>{sourcingAccountShortLabel(row.courierId)}</Tag>
                       ) : null}
                       {row.dutyMode !== "UNKNOWN" ? (
                         <Tag>{row.dutyMode === "DUTY_PAID" ? "duty paid" : "duty unpaid"}</Tag>

@@ -16,6 +16,7 @@
 import { AdapterRegistry } from "../core/registry";
 import { ShipmozoDomesticAdapter } from "./shipmozo-domestic/shipmozo-domestic.adapter";
 import { SpeedoPostDomesticAdapter } from "./speedopost/speedopost.adapter";
+import { DelipackDomesticAdapter } from "./delipack/delipack.adapter";
 
 /**
  * Singleton domestic registry, pinned to globalThis (same rationale as the
@@ -60,6 +61,18 @@ domesticAdapterRegistry.register(new ShipmozoDomesticAdapter());
  * back regardless of who placed the order.
  */
 domesticAdapterRegistry.register(new SpeedoPostDomesticAdapter());
+
+/**
+ * DELIPACK: Delhivery B2B (LTL) through Delipack's Delhivery-compatible API.
+ *
+ * Quotes since 2026-10-31, bookable since 2026-12-21 (booking adapter in
+ * lib/booking-adapters/vendors/delipack). Prices both of Arena's Delipack
+ * accounts and returns both; lib/rates/sourcingAccounts.ts shows customers the
+ * cheaper. On DOMESTIC_BOOKABLE_VENDOR_IDS, not on FIRST_MILE_VENDOR_IDS.
+ * Without DELIPACK_USERNAME / DELIPACK_PASSWORD it returns one config error per
+ * search and the other vendors are unaffected.
+ */
+domesticAdapterRegistry.register(new DelipackDomesticAdapter());
 
 // ↓ Future domestic vendors — add as needed
 // import { DelhiveryDomesticAdapter } from "./delhivery-domestic/delhivery-domestic.adapter";

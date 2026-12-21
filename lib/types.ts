@@ -142,6 +142,8 @@ export type VendorId = (typeof AVAILABLE_VENDORS)[number]["id"];
 export const DOMESTIC_CALCULATOR_VENDORS = [
   { id: "shipmozo", label: "Shipmozo" },
   { id: "speedopost", label: "SpeedoPost" },
+  // Delhivery B2B (LTL) via Delipack. See lib/rate-adapters/vendors/domestic.index.ts.
+  { id: "delipack", label: "Delipack" },
 ] as const;
 
 export type DomesticCalculatorVendorId =

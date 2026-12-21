@@ -14,6 +14,24 @@ import type { HelpRelease } from "../types";
  */
 export const releases: HelpRelease[] = [
   {
+    version: "2026.12.21",
+    entries: [
+      {
+        kind: "new",
+        title: "Delipack now books, labels and tracks",
+        body: "Delipack moved to its Delhivery-compatible B2B API, so its \"Delhivery\" rates can now be booked. A paid booking registers the pickup address, creates the LR, files the label and asks for the pickup on its own, and tracking moves the status from Delhivery's scans. Both Delipack accounts are priced and the cheaper is shown; the booking goes on the account that quoted, shown as **Vendor account** on the booking. The Courier card adds **LR copy**, **Proof of delivery** and **Re-print label**. In the rate calculator and the booking form, staff see Delipack on its own **Delhivery Freight (Delipack)** card with both accounts, instead of folded into the Delhivery card.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-domestic-bookings", "ops-integrations", "ops-rates"],
+      },
+      {
+        kind: "new",
+        title: "Delhivery freight for heavier domestic shipments",
+        body: "Domestic bookings can now be placed on Delhivery's part-truckload freight service, with a pickup arranged for you, the label ready to print and tracking on the shipment page. It is priced on a minimum chargeable weight, so it suits heavier, multi-box consignments best.",
+        audiences: ["standard", "ba"],
+      },
+    ],
+  },
+  {
     version: "2026.11.26",
     entries: [
       {

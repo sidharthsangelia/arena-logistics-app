@@ -49,8 +49,13 @@ import {
  * cannot be safely retried after an ambiguous failure (see the header of
  * speedopost.booking.adapter.ts). A domestic door → door booking that fails
  * that way waits for ops; a first-mile leg that does misses a flight.
+ *
+ * Delipack joined on 2026-12-21, when Delipack opened its Delhivery-compatible
+ * B2B (LTL) booking API. It is also absent from FIRST_MILE_VENDOR_IDS, for the
+ * same reason as SpeedoPost: its manifest cannot be looked up by our reference,
+ * so an ambiguous failure waits for ops (delipack.booking.adapter.ts).
  */
-export const DOMESTIC_BOOKABLE_VENDOR_IDS = ["shipmozo", "speedopost"] as const;
+export const DOMESTIC_BOOKABLE_VENDOR_IDS = ["shipmozo", "speedopost", "delipack"] as const;
 
 /**
  * The address the courier collects from: the dedicated pickup address when the

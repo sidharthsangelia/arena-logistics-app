@@ -53,7 +53,7 @@ import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
 import { carrierLogo } from "@/lib/carrierLogo";
 import { brandServiceName } from "@/lib/branding/serviceName";
 import { classifyServiceMode, type ServiceMode } from "@/lib/booking/serviceMode";
-import { groupQuotesByCourier, type CourierGroup } from "@/lib/rates/courierGroups";
+import { arenaVendorFamily, groupQuotesByCourier, type CourierGroup } from "@/lib/rates/courierGroups";
 import CourierAlternatives from "@/components/rate-calculator/CourierAlternatives";
 
 // ---------------------------------------------------------------------------
@@ -108,6 +108,8 @@ const VENDOR_BADGE: Record<string, string> = {
     "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/30 dark:text-teal-400 dark:border-teal-800",
   speedopost:
     "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/30 dark:text-indigo-400 dark:border-indigo-800",
+  delipack:
+    "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800",
 };
 
 function vendorBadgeClass(id: string) {
@@ -524,6 +526,8 @@ export function RateOptionPicker({
       // win and bury the only fast option that courier offers. Each card keeps
       // its mode chip, so two same-named groups there read correctly.
       splitByMode: true,
+      // Staff see each sourcing vendor's freight on its own card.
+      familyOverride: isArena ? arenaVendorFamily : undefined,
     });
   }, [processed, mergeByCourier, showCarrierLogo, isArena]);
 

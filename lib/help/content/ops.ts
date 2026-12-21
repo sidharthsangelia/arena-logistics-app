@@ -254,7 +254,7 @@ export const opsArticles: HelpArticle[] = [
       { scope: "arena", path: "/domestic-bookings/[id]" },
     ],
     keywords: ["domestic", "courier", "india", "cod", "awb", "speedopost", "shipmozo", "courier booking failed", "gst paperwork", "e-way bill", "auto-assign"],
-    updated: "2026.11.21",
+    updated: "2026.12.21",
     related: ["ops-integrations", "ops-status-and-tracking"],
     blocks: [
       {
@@ -293,7 +293,9 @@ export const opsArticles: HelpArticle[] = [
         items: [
           "**Shipmozo**: books and tracks. Its webhook moves domestic statuses.",
           "**SpeedoPost**: quotes (B2B freight only) and can book, but has never booked live and needs `SPEEDOPOST_CLIENT_CODE`. Watch the first one closely. Tracking is pull only: status does not move on its own.",
-          "**Delipack**: quotes only (shown as \"Delhivery\" with a Delipack badge for staff). It is not bookable and never appears in the booking form.",
+          "**Delipack**: Delhivery B2B (LTL) freight on Delipack's Delhivery account, shown to customers as \"Delhivery\". Quotes, books, labels and tracks. Both of our Delipack accounts are priced and the customer sees the cheaper; the LR is booked on the account that quoted, shown as **Vendor account** under Booking reference. The AWB is the LR number. Watch the first live bookings closely.",
+          "**Delipack documents**: on a Delipack booking, the Courier card has **LR copy**, **Proof of delivery** (once delivered) and **Re-print label**, fetched live from Delipack.",
+          "**A Delipack manifest that failed without a clear answer is not retried.** Delhivery cannot be asked whether the LR landed, so check the Delipack panel for an LR with our ARN before pressing **Book with courier**, or a second consignment is created.",
         ],
       },
     ],
@@ -508,12 +510,12 @@ export const opsArticles: HelpArticle[] = [
       { scope: "arena", path: "/domestic-rates" },
     ],
     keywords: ["rates", "calculator", "vendor", "branding", "white label", "aramex account", "delipack badge", "shipmozo arena", "skartedge", "markup"],
-    updated: "2026.11.21",
+    updated: "2026.12.21",
     related: ["ops-quotes", "ops-integrations"],
     blocks: [
       {
         type: "p",
-        text: "[International Rates](app:/rates) and [Domestic Rates](app:/domestic-rates) are the customer calculators, but staff see what customers do not: the real vendor on each card, and every Aramex contract as its own row with an account badge. Staff can also generate quotes from any card.",
+        text: "[International Rates](app:/rates) and [Domestic Rates](app:/domestic-rates) are the customer calculators, but staff see what customers do not: the real vendor on each card, and every Aramex contract and both Delipack accounts as their own rows with an account badge. Staff can also generate quotes from any card.",
       },
       { type: "heading", text: "What customers see instead" },
       {
@@ -523,7 +525,7 @@ export const opsArticles: HelpArticle[] = [
           ["A Shipmozo product name", "\"Arena\" in place of Shipmozo (we hold written white-label permission)"],
           ["sKartedge", "sKartedge (no permission yet, a known leak the owner accepted)"],
           ["Two Aramex rows, one per contract", "One row named Aramex, the cheaper. The other price is never sent to the browser"],
-          ["Delipack's quote", "\"Delhivery\""],
+          ["A **Delhivery Freight (Delipack)** card of its own, with one rate per account (B2B, North)", "One \"Delhivery\" rate, the cheaper account, inside the Delhivery card"],
           ["Vendor errors", "Neutral wording"],
         ],
       },
@@ -681,7 +683,7 @@ export const opsArticles: HelpArticle[] = [
     order: 16,
     audiences: ["arena-ops"],
     keywords: ["vendors", "integrations", "shipmozo", "skart", "aramex", "shipglobal", "speedopost", "delipack", "logibuddy", "status", "live", "halted"],
-    updated: "2026.11.21",
+    updated: "2026.12.21",
     related: ["ops-carrier-auto-booking", "ops-domestic-bookings", "ops-configuration"],
     blocks: [
       {
@@ -694,7 +696,7 @@ export const opsArticles: HelpArticle[] = [
           ["Aramex direct", "Live, every contract", "Auto, on the contract that quoted", "Live", "Never FRDM or COD. A failing contract is suspended for 30 minutes after 3 auth failures"],
           ["ShipGlobal", "Live", "Not built (halted pending their tech team)", "Not built", "Paid ShipGlobal services are booked by hand"],
           ["SpeedoPost", "Live, B2B freight only", "Built, never booked live", "Pull only", "Needs `SPEEDOPOST_CLIENT_CODE`. Not used for door pickups"],
-          ["Delipack (LogiBuddy)", "Built, token rejected (401)", "No API for it", "Not built", "Shown as \"Delhivery\". Never bookable until they provide a create-docket API"],
+          ["Delipack (LogiBuddy)", "Live, both accounts", "Auto at payment, on the account that quoted (never booked live yet)", "Pull: LR status + Delhivery scans", "Delhivery B2B LTL, shown as \"Delhivery\". A manifest with an unknown outcome is not retried. Not used for door pickups"],
         ],
       },
       {

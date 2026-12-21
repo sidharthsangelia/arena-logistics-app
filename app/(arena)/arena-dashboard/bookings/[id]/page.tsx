@@ -85,7 +85,7 @@ import { intlAutoBookEnabled } from "@/lib/booking/intlAutoBook";
 import { CSB4_MAX_VALUE, SHIPMENT_TYPE_INFO } from "@/lib/booking/cargo";
 import { PartyType } from "@/generated/prisma";
 import { cn } from "@/lib/utils";
-import { aramexAccountLabel } from "@/lib/aramex/accountKeys";
+import { sourcingAccountLabel } from "@/lib/rates/sourcingAccountLabels";
 
 export const metadata: Metadata = { title: "International booking" };
 
@@ -926,10 +926,10 @@ export default async function BookingDetailPage({
                   nothing for every other vendor, and must never be copied to a
                   tenant-facing surface — see lib/aramex/accountKeys.ts.
                 */}
-                {aramexAccountLabel(s.selectedCourierId) && (
+                {sourcingAccountLabel(s.selectedCourierId) && (
                   <Field
                     label="Vendor account"
-                    value={aramexAccountLabel(s.selectedCourierId)}
+                    value={sourcingAccountLabel(s.selectedCourierId)}
                   />
                 )}
                 <Field

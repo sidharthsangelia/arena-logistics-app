@@ -23,7 +23,7 @@ import { RateQuote } from "@/lib/types";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
 import { carrierLogo, domesticCourierLogo } from "@/lib/carrierLogo";
 import { brandServiceName } from "@/lib/branding/serviceName";
-import { aramexAccountShortLabel } from "@/lib/aramex/accountKeys";
+import { sourcingAccountShortLabel } from "@/lib/rates/sourcingAccountLabels";
 import { RATE_VARIANTS, type RateVariant } from "./rateVariants";
 import CourierAlternatives from "./CourierAlternatives";
 
@@ -158,7 +158,7 @@ export default function RateResultCard({
    * the shipment and decides which account the export is actually booked on.
    * See lib/aramex/accounts.ts.
    */
-  const accountLabel = aramexAccountShortLabel(quote.courierId);
+  const accountLabel = sourcingAccountShortLabel(quote.courierId);
 
   // Resolved from the DISPLAYED name, not the raw one, so the logo can never
   // contradict the label it sits next to: a white-labelled "Arena Direct" gets
