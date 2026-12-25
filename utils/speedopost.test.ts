@@ -55,7 +55,7 @@ const VENDOR = { vendorId: "speedopost", vendorName: "SpeedoPost" };
 
 describe("speedoPostServiceName", () => {
   it("cleans the provider labels their own documentation shows", () => {
-    // Every raw name in vendor-api-docs/speedopost.json, in the segment it was
+    // Every raw name in docs/vendor-api-docs/speedopost.json, in the segment it was
     // documented under.
     assert.equal(speedoPostServiceName("DELHIVERYB2C_VK", "B2C"), "Delhivery");
     assert.equal(

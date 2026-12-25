@@ -16,7 +16,7 @@
  *   3. The response is parsed, not asserted. A string where a number used to be
  *      must produce a vendor error, never a NaN quote.
  *
- * Fixtures are the exact sample response from vendor-api-docs/shipglobal.md.
+ * Fixtures are the exact sample response from docs/vendor-api-docs/shipglobal.md.
  *
  * Run: node --import tsx --test "utils/*.test.ts"
  */
@@ -40,7 +40,7 @@ const OPTIONS = {
   vendorName: "ShipGlobal",
 };
 
-/** Verbatim from vendor-api-docs/shipglobal.md. */
+/** Verbatim from docs/vendor-api-docs/shipglobal.md. */
 const SAMPLE_RESPONSE = {
   success: true,
   billed_weight: 20,

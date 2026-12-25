@@ -85,7 +85,7 @@ export class ShipmozoInternationalBookingAdapter extends BaseInternationalBookin
    *
    * ── WHAT THIS DOES AND DOES NOT DEMAND, AND WHY ─────────────────────────────
    * SHIPMOZO ITSELF REQUIRES NONE OF THE CUSTOMS FIELDS. Their published spec for
-   * international-push-order (vendor-api-docs/shipmozo.json) marks not one of its
+   * international-push-order (docs/vendor-api-docs/shipmozo.json) marks not one of its
    * 42 fields as required, and iec_number, ad_code and lut_number each default to
    * an empty string. An earlier version of this method demanded an IEC and an AD
    * code on every consignment on the assumption that a push without them returned

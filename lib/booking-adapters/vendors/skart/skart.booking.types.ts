@@ -9,7 +9,7 @@
  * with no accompanying lookup endpoint. Every one of them is named in
  * skart.booking.strategies.ts rather than being inlined at a call site, so a
  * reader never has to work out what `export_type: "3"` means from context. The
- * values themselves come from the worked examples in vendor-api-docs/skart.json.
+ * values themselves come from the worked examples in docs/vendor-api-docs/skart.json.
  */
 
 // --- REQUEST -----------------------------------------------------------------
