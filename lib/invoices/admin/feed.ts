@@ -54,6 +54,7 @@ import {
   type AdminInvoiceStatusFilter,
   type AdminInvoiceSummary,
 } from "./config";
+import { manualPdfHref } from "../manual/config";
 
 // ---------------------------------------------------------------------------
 // Where builders — one per source, one interpretation of each filter
@@ -384,7 +385,7 @@ function manualToRow(row: ManualRaw, now: Date): AdminInvoiceRow {
     dueDate: row.dueDate?.toISOString() ?? null,
     lastSentAt: row.lastSentAt?.toISOString() ?? null,
 
-    fileUrl: row.fileUrl,
+    fileUrl: manualPdfHref(row.id, row.status, row.fileUrl),
     fileName: row.fileName,
     generationError: null,
     account: null,

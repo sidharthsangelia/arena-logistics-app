@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookUser } from "lucide-react";
+import { BookUser, FileSpreadsheet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getArenaAuth } from "@/utils/arena-auth";
@@ -55,12 +55,21 @@ export default async function ArenaInvoicesPage() {
         {/* The people the invoices are raised to. A separate screen because the
             question "who is this customer and is their GSTIN right" is not
             answerable from a list of documents. */}
-        <Button asChild variant="outline">
-          <Link href="/arena-dashboard/invoices/customers">
-            <BookUser className="mr-2 h-4 w-4" />
-            Customers
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {/* A vendor's monthly sheet, issued as one invoice per shipment. */}
+          <Button asChild variant="outline">
+            <Link href="/arena-dashboard/invoices/imports">
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              Bulk import
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/arena-dashboard/invoices/customers">
+              <BookUser className="mr-2 h-4 w-4" />
+              Customers
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* The one thing the table below cannot show, because there is no row to

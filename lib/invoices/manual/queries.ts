@@ -51,6 +51,7 @@ import {
   type PresetLine,
   type InvoiceFieldLabelOption,
   readCustomFields,
+  manualPdfHref,
 } from "./config";
 
 export const MANUAL_INVOICES_TAG = "manual-invoices";
@@ -214,7 +215,7 @@ function toRow(row: ListRow): ManualInvoiceRow {
     primaryAwb: row.consignments[0]?.awbNumber ?? null,
     consignmentCount: row._count.consignments,
 
-    fileUrl: row.fileUrl,
+    fileUrl: manualPdfHref(row.id, row.status, row.fileUrl),
     fileName: row.fileName,
 
     createdByName: row.createdByName,
@@ -943,7 +944,7 @@ export async function getManualInvoiceDetail(
       })),
     })),
 
-    fileUrl: row.fileUrl,
+    fileUrl: manualPdfHref(row.id, row.status, row.fileUrl),
     fileName: row.fileName,
     issuedAt: row.issuedAt?.toISOString() ?? null,
     paidAt: row.paidAt?.toISOString() ?? null,

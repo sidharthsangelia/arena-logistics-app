@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 
 import { prisma } from "@/utils/db";
 import { getDbOrgId } from "@/utils/tenant";
+import { ensureManualInvoicePdf } from "@/lib/invoices/manual/pdf/ensure";
 
 // Touches Prisma — Node runtime, never edge.
 export const runtime = "nodejs";
@@ -117,8 +118,13 @@ async function lookupFile(
     // here exactly as another org's would.
     const row = await prisma.manualInvoice.findFirst({
       where: { id, orgId, deletedAt: null, status: { not: "DRAFT" } },
-      select: { fileUrl: true, fileName: true, mimeType: true },
+      select: { id: true, fileUrl: true, fileName: true, mimeType: true },
     });
+    if (!row) return null;
+    // Bulk-imported invoices are issued without a PDF and get one the first
+    // time anybody asks, the customer included. The access check above has
+    // already passed, so making it here reveals nothing.
+    if (!row.fileUrl) return ensureManualInvoicePdf(row.id);
     return row;
   }
 

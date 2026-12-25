@@ -321,7 +321,9 @@ function manualToRow(inv: ManualRaw): InvoiceFeedRow {
     // has no Shipment to point at. Its own consignments are on the PDF.
     shipmentId: null,
     shipmentNumber: null,
-    fileUrl: inv.fileUrl,
+    // Imported invoices have no stored PDF until first asked for; the tenant
+    // download route makes it, after its own org check.
+    fileUrl: inv.fileUrl ?? `/api/invoices/manual/${inv.id}/download`,
     fileName: inv.fileName,
     preparing: false,
   };

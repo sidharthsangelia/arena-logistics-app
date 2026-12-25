@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookUser } from "lucide-react";
+import { BookUser, FileSpreadsheet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AdminInvoiceFeedSkeleton } from "@/components/invoices/AdminInvoiceFeedSkeleton";
@@ -27,12 +27,20 @@ export default function Loading() {
           </p>
         </div>
 
-        <Button asChild variant="outline">
-          <Link href="/arena-dashboard/invoices/customers">
-            <BookUser className="mr-2 h-4 w-4" />
-            Customers
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/arena-dashboard/invoices/imports">
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              Bulk import
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/arena-dashboard/invoices/customers">
+              <BookUser className="mr-2 h-4 w-4" />
+              Customers
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <AdminInvoiceFeedSkeleton rows={DEFAULT_INVOICE_PAGE_SIZE} />
