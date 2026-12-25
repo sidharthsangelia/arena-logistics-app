@@ -27,6 +27,12 @@ export interface DelipackAccountDefinition {
    * pair, which is the main account.
    */
   envSuffix: string;
+  /**
+   * Delhivery refuses a manifest on this account without the goods invoice
+   * attached ("Please upload the mandatory document INVOICE"). Delipack,
+   * 2026-11-18: North B2BC requires it, DELIPACKB2B does not.
+   */
+  requiresInvoiceCopy: boolean;
 }
 
 export const DELIPACK_ACCOUNT_DEFINITIONS: readonly DelipackAccountDefinition[] = [
@@ -35,12 +41,14 @@ export const DELIPACK_ACCOUNT_DEFINITIONS: readonly DelipackAccountDefinition[] 
     adminLabel: "Delipack B2B account",
     shortLabel: "B2B account",
     envSuffix: "",
+    requiresInvoiceCopy: false,
   },
   {
     key: "delipack-north",
     adminLabel: "Delipack North account",
     shortLabel: "North account",
     envSuffix: "_NORTH",
+    requiresInvoiceCopy: true,
   },
 ];
 
@@ -65,4 +73,9 @@ export function delipackAccountShortLabel(
 /** True when a stored courier id is one of Arena's Delipack account keys. */
 export function isDelipackAccountKey(courierId: string | null | undefined): boolean {
   return definitionFor(courierId) !== null;
+}
+
+/** Whether a manifest on this account must carry the goods invoice file. */
+export function delipackAccountRequiresInvoiceCopy(accountKey: string | null | undefined): boolean {
+  return definitionFor(accountKey)?.requiresInvoiceCopy ?? false;
 }

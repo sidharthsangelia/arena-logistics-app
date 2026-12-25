@@ -195,4 +195,11 @@ export abstract class BaseInternationalBookingAdapter {
     void reference;
     return null;
   }
+
+  /**
+   * Whether findExistingBooking really asks the vendor. False for every vendor
+   * today. While false, the booking job refuses to send a second booking after
+   * an attempt that reached the vendor and never came back.
+   */
+  readonly canFindExistingBooking: boolean = false;
 }

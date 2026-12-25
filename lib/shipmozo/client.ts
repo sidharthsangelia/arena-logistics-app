@@ -104,8 +104,17 @@ function detailOf(data: unknown): string {
   }
 }
 
+/**
+ * Every call carries a timeout inside the 60 s Inngest route budget, so a hung
+ * call fails here (where the booking adapters can classify it) rather than
+ * having the platform kill the step.
+ */
+const READ_TIMEOUT_MS = 15_000;
+const WRITE_TIMEOUT_MS = 25_000;
+
 async function post<T>(path: string, body: unknown, label: string): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
+    signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(body),
@@ -116,6 +125,7 @@ async function post<T>(path: string, body: unknown, label: string): Promise<T> {
 
 async function get<T>(path: string, label: string): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     method: "GET",
     headers: authHeaders(),
     cache: "no-store",
@@ -220,7 +230,7 @@ export async function getOrderLabel(
 ): Promise<{ bytes: Uint8Array; mimeType: string }> {
   const res = await fetch(
     `${BASE_URL}/get-order-label/${encodeURIComponent(awb)}?type_of_label=PDF`,
-    { method: "GET", headers: authHeaders(), cache: "no-store" },
+    { method: "GET", headers: authHeaders(), cache: "no-store", signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) },
   );
 
   if (!res.ok) {
@@ -266,7 +276,7 @@ export async function getOrderLabel(
 
   // 2. A link to the document.
   if (/^https?:\/\//i.test(candidate)) {
-    const fileRes = await fetch(candidate, { cache: "no-store" });
+    const fileRes = await fetch(candidate, { cache: "no-store", signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
     if (!fileRes.ok) {
       throw new ShipmozoApiError(
         `Shipmozo label URL returned ${fileRes.status} ${fileRes.statusText}`,

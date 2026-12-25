@@ -90,6 +90,14 @@ export interface CanonicalBookingRequest {
   eWayBillNumber?: string | null;
 
   /**
+   * The goods invoice the customer uploaded (or, failing that, their delivery
+   * challan), as a stored file. Null when none was uploaded, which is normal
+   * for individual senders. Only adapters whose carrier wants the file itself
+   * read it; everyone else ignores it.
+   */
+  invoiceDocument?: { url: string; fileName: string; mimeType: string } | null;
+
+  /**
    * The exact service the customer chose and paid for. `courierId` is the
    * vendor's own id for it; when it is absent the caller has to decide whether
    * an auto-assign is acceptable, because a different courier at the same price
@@ -106,6 +114,12 @@ export interface CanonicalBookingRequest {
 export interface PickupPointResult {
   /** Null for vendors that take the pickup address inline and register nothing. */
   pickupPointId: string | null;
+  /**
+   * Seconds the vendor needs before a freshly registered pickup point can be
+   * booked from. Set only when this call registered it; an existing point is
+   * ready at once. Delipack: about a minute.
+   */
+  settleSeconds?: number;
 }
 
 export interface CreateOrderResult {

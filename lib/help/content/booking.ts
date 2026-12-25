@@ -125,8 +125,8 @@ export const bookingArticles: HelpArticle[] = [
     category: "booking",
     order: 2,
     audiences: ["standard", "ba"],
-    keywords: ["domestic", "india", "within india", "courier", "cod", "cash on delivery", "e-way bill", "eway", "tax invoice", "delivery challan", "hsn"],
-    updated: "2026.11.21",
+    keywords: ["domestic", "india", "within india", "courier", "cod", "cash on delivery", "e-way bill", "eway", "tax invoice", "delivery challan", "hsn", "invoice required", "upload invoice"],
+    updated: "2026.12.22",
     related: ["domestic-rates", "book-international", "shipping-labels", "prohibited-items"],
     blocks: [
       {
@@ -155,7 +155,7 @@ export const bookingArticles: HelpArticle[] = [
         head: ["", "Company sender", "Individual sender"],
         rows: [
           ["HSN code per item", "Required", "Optional"],
-          ["Tax invoice", "Required, uploaded", "Not needed"],
+          ["Tax invoice", "Required, uploaded", "Not needed, unless the rate you pick asks for it"],
           ["KYC step", "Skipped", "Aadhaar card only"],
           [`E-way bill over ${inr(EWAY_BILL_THRESHOLD)}`, "Required", "Required"],
           ["Delivery challan", "Optional", "Optional"],
@@ -164,6 +164,10 @@ export const bookingArticles: HelpArticle[] = [
       {
         type: "p",
         text: `**E-way bill.** Once the declared value is over ${inr(EWAY_BILL_THRESHOLD)}, upload the e-way bill PDF from the GST portal and type its ${EWAY_BILL_NUMBER_DIGITS}-digit number.`,
+      },
+      {
+        type: "p",
+        text: "**Rates that need your invoice.** A few freight rates are only accepted by the carrier with a copy of the invoice for the goods. Pick one as an individual sender and the Rates step asks you to upload the invoice there. If you do not have one, choose another rate.",
       },
       { type: "heading", text: "Cash on delivery" },
       {

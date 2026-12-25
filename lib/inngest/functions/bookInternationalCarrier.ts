@@ -101,7 +101,7 @@ import {
   ShipmentStatus,
 } from "@/generated/prisma";
 import { prisma } from "@/utils/db";
-import { BookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
+import { isBookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
 import type {
   CanonicalIntlBookingRequest,
   CreatedIntlBooking,
@@ -116,7 +116,10 @@ import {
 } from "@/lib/booking/internationalCarrier";
 import { announceAwbReady } from "@/lib/booking/awbAnnounce";
 import { uploadLabel } from "@/lib/booking/labelStorage";
-import { notifyIntlBookingFailed } from "@/lib/notifications/emit";
+import {
+  notifyCustomerLabelDelayed,
+  notifyIntlBookingFailed,
+} from "@/lib/notifications/emit";
 
 import {
   firstMileRequested,
@@ -255,8 +258,23 @@ function requireAdapter(vendorId: string) {
  * Adapter failures the adapter itself has judged permanent become permanent
  * here. Everything else is left to Inngest's backoff.
  */
+/**
+ * Whether a booking failure was our own timeout firing. Such a call may have
+ * landed at the vendor, so it is never treated as "nothing was sent".
+ */
+function isTimeout(err: unknown): boolean {
+  for (let e: unknown = err, depth = 0; e && depth < 5; depth++) {
+    if (e instanceof Error) {
+      if (e.name === "TimeoutError" || e.name === "AbortError") return true;
+      if (/timed? ?out|did not answer within/i.test(e.message)) return true;
+      e = (e as { cause?: unknown }).cause;
+    } else break;
+  }
+  return false;
+}
+
 function rethrowAsInngestError(err: unknown): never {
-  if (err instanceof BookingAdapterError && !err.retriable) {
+  if (isBookingAdapterError(err) && !err.retriable) {
     throw new NonRetriableError(err.message);
   }
   throw err;
@@ -324,6 +342,9 @@ export const bookInternationalCarrier = inngest.createFunction(
         // Sentry already has the original failure; a notification that cannot
         // be written must not mask it.
       });
+
+      // The customer hears it too, with no cause and no vendor named. Never throws.
+      if (shipment) await notifyCustomerLabelDelayed(shipmentId);
     },
   },
 
@@ -448,15 +469,42 @@ export const bookInternationalCarrier = inngest.createFunction(
       const created = await step.run("create-booking", async () => {
         const adapter = requireAdapter(prepared.vendorId);
 
-        // Only on a retry, and only then: this is a round trip that exists
-        // solely to catch a push whose response we lost. Vendors that cannot
-        // answer return null, which is the honest answer and not an error —
-        // NEITHER vendor can today, so this is a hook for one that will rather
-        // than a guard anything currently relies on. What actually prevents a
-        // duplicate is each adapter refusing to retry an ambiguous create; see
-        // the notes on `callCreate` in the Shipmozo adapter and `call` in
-        // sKart's.
-        if (attempt > 0) {
+        // Read fresh: an earlier attempt of THIS step may have recorded the
+        // order and died before Inngest stored the step's result.
+        const current = await prisma.shipment.findUniqueOrThrow({
+          where: { id: shipmentId },
+          select: {
+            intlBookingOrderId: true,
+            intlBookedAt: true,
+            intlAwbNumber: true,
+            intlCarrierName: true,
+            intlTrackingUrl: true,
+            intlVendorPickupId: true,
+            intlVendorDocuments: true,
+          },
+        });
+        if (current.intlBookingOrderId) {
+          return {
+            vendorOrderId: current.intlBookingOrderId,
+            awbNumber: current.intlAwbNumber ?? null,
+            carrierName: current.intlCarrierName ?? null,
+            trackingUrl: current.intlTrackingUrl ?? null,
+            vendorPickupId: current.intlVendorPickupId ?? null,
+            documents: (Array.isArray(current.intlVendorDocuments)
+              ? current.intlVendorDocuments
+              : []) as unknown as NonNullable<CreatedIntlBooking["documents"]>,
+            recovered: true,
+          };
+        }
+
+        // intlBookedAt is stamped just BEFORE the vendor call (below). Set with
+        // no order id means an earlier attempt reached the vendor and never
+        // came back (killed by the platform, a timeout, a crash). It may exist.
+        const earlierPushUnanswered = current.intlBookedAt !== null;
+
+        // A round trip that exists solely to catch a push whose response we
+        // lost. Vendors that cannot answer return null; none can today.
+        if (attempt > 0 || earlierPushUnanswered) {
           const existing = await adapter
             .findExistingBooking(prepared.request.reference)
             .catch(() => null);
@@ -483,6 +531,22 @@ export const bookInternationalCarrier = inngest.createFunction(
           }
         }
 
+        // No vendor can be asked, so sending again is how one export becomes
+        // two. Ops clear this with Book with carrier after checking the panel.
+        if (earlierPushUnanswered && !adapter.canFindExistingBooking) {
+          throw new NonRetriableError(
+            `An earlier attempt sent this export to ${adapter.vendorName} at ${current.intlBookedAt!.toISOString()} and never got an answer, and ${adapter.vendorName} cannot be asked whether it landed. ` +
+              `Check the ${adapter.vendorName} panel for ${prepared.request.reference}: if the booking is there, record its AWB by hand; if not, press Book with carrier.`,
+          );
+        }
+
+        // The marker, written before the call so a run killed mid-call leaves
+        // evidence that the vendor may hold a booking.
+        await prisma.shipment.update({
+          where: { id: shipmentId },
+          data: { intlBookedAt: new Date() },
+        });
+
         let result;
         try {
           result = await adapter.createBooking(prepared.request, {
@@ -490,6 +554,19 @@ export const bookInternationalCarrier = inngest.createFunction(
             serviceId: service,
           });
         } catch (err) {
+          // Lifted only for a failure the adapter calls retriable AND that is
+          // not a timeout. A timed-out booking may well have landed (sKart
+          // treats any network fault as retriable), so it keeps the marker and
+          // the next attempt stops for a human instead of booking twice.
+          if (
+            isBookingAdapterError(err) &&
+            err.retriable &&
+            !isTimeout(err)
+          ) {
+            await prisma.shipment
+              .update({ where: { id: shipmentId }, data: { intlBookedAt: null } })
+              .catch(() => undefined);
+          }
           rethrowAsInngestError(err);
         }
 

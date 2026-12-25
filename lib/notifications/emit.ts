@@ -235,6 +235,40 @@ export async function notifyShipmentStatusChanged(
 }
 
 /**
+ * Tell the customer their label is delayed, once per shipment.
+ *
+ * Fired wherever a carrier booking ends FAILED (the booking jobs' onFailure,
+ * and the stalled-booking check), so a customer is never left reading "within
+ * a minute" on a page they may not open. Names no vendor or cause: the
+ * shipment page carries the reassurance and the "Tell our team" button.
+ */
+export async function notifyCustomerLabelDelayed(shipmentId: string): Promise<void> {
+  try {
+    const shipment = await prisma.shipment.findUnique({
+      where: { id: shipmentId },
+      select: { orgId: true, shipmentNumber: true },
+    });
+    if (!shipment) return;
+
+    await emitNotification({
+      kind: "SHIPMENT_STATUS",
+      orgId: shipment.orgId,
+      title: `${shipment.shipmentNumber}: your shipping label is delayed`,
+      body: "Your booking and payment are safe and nothing is cancelled. Our team is finishing the booking with the carrier. Open the shipment to tell our team or email us.",
+      severity: "WARNING",
+      linkHref: `/shipments/${shipmentId}`,
+      shipmentId,
+      dedupeKey: `label-delayed:${shipmentId}`,
+    });
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { location: "notifyCustomerLabelDelayed" },
+      extra: { shipmentId },
+    });
+  }
+}
+
+/**
  * Tenant-facing wording for each status.
  *
  * WARNING is used only where the tenant has something to do or decide. A shipment

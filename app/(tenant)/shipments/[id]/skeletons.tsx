@@ -351,3 +351,13 @@ export function BookingSummarySkeleton() {
     </div>
   );
 }
+
+/** Two small outline buttons, the size the real quick downloads render at. */
+export function QuickDownloadsSkeleton() {
+  return (
+    <div className="flex items-center gap-2">
+      <Skeleton className="h-8 w-36 rounded-md" />
+      <Skeleton className="h-8 w-40 rounded-md" />
+    </div>
+  );
+}

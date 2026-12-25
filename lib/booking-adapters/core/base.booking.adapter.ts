@@ -45,18 +45,42 @@ export class BookingAdapterError extends Error {
   readonly vendorId: string;
   readonly retriable: boolean;
   readonly status?: number;
+  /**
+   * The order call went out and we cannot tell whether it landed (no answer,
+   * an unreadable one, or an acceptance with no id). Only then does the booking
+   * job keep its "pushed, unanswered" marker. Every other failure, retriable or
+   * not, created nothing at the vendor.
+   */
+  readonly outcomeUnknown: boolean;
 
   constructor(
     vendorId: string,
     message: string,
-    opts?: { retriable?: boolean; status?: number; cause?: unknown },
+    opts?: { retriable?: boolean; status?: number; cause?: unknown; outcomeUnknown?: boolean },
   ) {
     super(message, opts?.cause ? { cause: opts.cause } : undefined);
     this.name = "BookingAdapterError";
     this.vendorId = vendorId;
     this.retriable = opts?.retriable ?? true;
     this.status = opts?.status;
+    this.outcomeUnknown = opts?.outcomeUnknown ?? false;
   }
+}
+
+/**
+ * `instanceof BookingAdapterError` across module boundaries is not reliable:
+ * the Next dev server compiled the SpeedoPost adapter and the Inngest job into
+ * separate bundles, each with its own copy of the class, and a permanent
+ * adapter error was read as an unknown crash and retried (2026-12-22). Code
+ * that receives an error from an adapter checks with this instead.
+ */
+export function isBookingAdapterError(err: unknown): err is BookingAdapterError {
+  if (err instanceof BookingAdapterError) return true;
+  return (
+    err instanceof Error &&
+    err.name === "BookingAdapterError" &&
+    typeof (err as { retriable?: unknown }).retriable === "boolean"
+  );
 }
 
 export abstract class BaseBookingAdapter {
@@ -148,4 +172,12 @@ export abstract class BaseBookingAdapter {
     void reference;
     return null;
   }
+
+  /**
+   * Whether findExistingOrder really asks the vendor. False for vendors with
+   * no order lookup (SpeedoPost, Delipack). For those, the booking job refuses
+   * to send a second order after an attempt that reached the vendor and never
+   * came back, because nothing can tell it whether the first one landed.
+   */
+  readonly canFindExistingOrder: boolean = false;
 }

@@ -157,6 +157,7 @@ export default function DomesticShipmentDetailStep({
     receiverIsCompany,
     declaredValue,
     needsEwayBill,
+    invoiceForService,
   } = requirement;
 
   // Only mark a slot red once the step has actually been submitted and failed;
@@ -212,7 +213,9 @@ export default function DomesticShipmentDetailStep({
   };
 
   const REASON: Partial<Record<DomesticDocKey, string>> = {
-    taxInvoice: "the sender is a company",
+    taxInvoice: invoiceForService
+      ? "the shipping service you chose needs it"
+      : "the sender is a company",
     eWayBill: `the declared value is over ${fmtInr(EWAY_BILL_THRESHOLD)}`,
   };
 

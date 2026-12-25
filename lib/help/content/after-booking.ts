@@ -79,8 +79,8 @@ export const afterBookingArticles: HelpArticle[] = [
     category: "after-booking",
     order: 3,
     audiences: ["standard", "ba"],
-    keywords: ["label", "awb", "airway bill", "waybill", "print", "barcode", "sticker", "download label"],
-    updated: "2026.11.21",
+    keywords: ["label", "awb", "airway bill", "waybill", "print", "barcode", "sticker", "download label", "label delayed", "label not ready", "tell our team"],
+    updated: "2026.12.25",
     related: ["shipment-details", "notifications"],
     blocks: [
       {
@@ -91,18 +91,23 @@ export const afterBookingArticles: HelpArticle[] = [
         type: "steps",
         items: [
           { title: "Wait for the notification", body: "When the label is issued you get a notification and an email with the label attached. Domestic labels usually arrive within minutes of booking; international ones once the carrier issues the airway bill." },
-          { title: "Open the shipment, then Documents", body: "The label is the first item under **Shipping label**. Until then it reads **Being issued**." },
+          { title: "Open the shipment", body: "Press **Download label** at the top of the page. The tax invoice has its own **Download invoice** button beside it. Until a file is ready its button reads **Label pending** or **Invoice pending**. The same files, with more detail, are under **Documents** further down." },
           { title: "Print and attach", body: "Print on plain A4 or a label printer, and stick it flat on the largest side of the box. Cover it with clear tape, but not over the barcode." },
         ],
       },
       {
         type: "p",
-        text: "Some shipments show two versions under **Shipping labels**: the carrier's own label and an Arena label with the same waybill and barcode. Print either one.",
+        text: "Some shipments show two versions under **Shipping labels**: the carrier's own label and an Arena label with the same waybill and barcode. Print either one. When there is an Arena label, **Download label** at the top of the page gets that one.",
       },
       {
         type: "callout",
         tone: "tip",
         text: "Sending several boxes? Each box needs a label. Print one per box unless the label says otherwise.",
+      },
+      { type: "heading", text: "If the label is delayed" },
+      {
+        type: "p",
+        text: "Now and then the courier booking cannot be finished automatically. When that happens, or when a label has not arrived within an hour, the shipment page says **Your shipping label is taking longer than usual**. Your booking and payment are safe. You also get a notification saying so. Nothing is cancelled and you do not need to book again. Press **Tell our team** and someone will finish the booking and email you the label, or email us using the button beside it. This applies to domestic and international shipments alike.",
       },
     ],
   },

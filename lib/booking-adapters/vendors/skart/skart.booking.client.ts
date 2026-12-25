@@ -61,7 +61,10 @@ export function skartCredentials(): { user_name: string; password: string } {
 export async function createBooking(
   payload: SkartBookingRequest,
 ): Promise<SkartBookingResult> {
+  // Inside the 60 s Inngest route budget: a hung booking then fails here as
+  // "outcome unknown" instead of the platform killing the step.
   const res = await fetch(`${BASE_URL}/booking-api`, {
+    signal: AbortSignal.timeout(45_000),
     method: "POST",
     headers: { "Content-Type": "application/json", accept: "*/*" },
     body: JSON.stringify(payload),
@@ -126,6 +129,7 @@ export async function listCouriers(): Promise<SkartCourierEntry[]> {
 
   try {
     const res = await fetch(`${BASE_URL}/courier?${query.toString()}`, {
+      signal: AbortSignal.timeout(15_000),
       method: "GET",
       headers: { accept: "application/json" },
       cache: "no-store",
@@ -158,6 +162,7 @@ export async function listCountries(): Promise<SkartCountryEntry[]> {
   });
 
   const res = await fetch(`${BASE_URL}/country?${query.toString()}`, {
+    signal: AbortSignal.timeout(15_000),
     method: "GET",
     headers: { accept: "application/json" },
     cache: "no-store",
@@ -178,7 +183,7 @@ export async function listCountries(): Promise<SkartCountryEntry[]> {
 export async function fetchDocument(
   url: string,
 ): Promise<{ bytes: Uint8Array; mimeType: string }> {
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(25_000) });
 
   if (!res.ok) {
     throw new SkartApiError(

@@ -151,7 +151,7 @@ export const opsArticles: HelpArticle[] = [
     order: 3,
     audiences: ["arena-ops"],
     keywords: ["auto book", "intl booking", "carrier booking failed", "inngest", "retry", "skart", "shipmozo", "aramex", "intlBookingError", "COURIER_BOOKING_FAILED", "INTL_AUTO_BOOK_ENABLED"],
-    updated: "2026.11.21",
+    updated: "2026.12.22",
     related: ["ops-international-bookings", "ops-integrations", "ops-configuration"],
     blocks: [
       {
@@ -182,6 +182,14 @@ export const opsArticles: HelpArticle[] = [
           { title: "Read the error", body: "The carrier booking panel shows the vendor's error, stored on the shipment as `intlBookingError`. The Inngest run has the full trace." },
           { title: "Fix the cause, then Book with carrier", body: "Usually missing paperwork (IEC and AD code for CSB-V and Commercial, LUT when declared under LUT, a GSTIN for an Aramex company sender) or an address the vendor rejects." },
           { title: "Or book by hand", body: "Book in the vendor's own panel, then enter the HAWB, MAWB and carrier in **Carrier tracking** and upload the label under Documents, visible to the client." },
+        ],
+      },
+      {
+        type: "list",
+        items: [
+          "**A booking that goes quiet is failed for you.** Every 15 minutes, an export still waiting on its carrier after an hour is marked failed with \"No result from the booking job\" and raises the same critical notification.",
+          "**The customer is told, without the cause.** On any failure they get one notification saying the label is delayed and their booking and payment are safe, and the shipment page offers **Tell our team** and an email button. A press raises a critical \"customer is asking about their waybill\" notification.",
+          "**An export sent with no answer is not sent again.** **Booked** time is stamped just before the booking goes to the vendor. If a run dies or times out after that with no order id, the job stops rather than retrying, because no vendor can be asked whether it landed. Check the vendor panel, then press **Book with carrier**: that clears the stamp and sends again.",
         ],
       },
       {
@@ -253,8 +261,8 @@ export const opsArticles: HelpArticle[] = [
       { scope: "arena", path: "/domestic-bookings" },
       { scope: "arena", path: "/domestic-bookings/[id]" },
     ],
-    keywords: ["domestic", "courier", "india", "cod", "awb", "speedopost", "shipmozo", "courier booking failed", "gst paperwork", "e-way bill", "auto-assign"],
-    updated: "2026.12.21",
+    keywords: ["domestic", "courier", "india", "cod", "awb", "speedopost", "shipmozo", "courier booking failed", "gst paperwork", "e-way bill", "auto-assign", "stuck pending", "tell our team"],
+    updated: "2026.12.22",
     related: ["ops-integrations", "ops-status-and-tracking"],
     blocks: [
       {
@@ -287,14 +295,24 @@ export const opsArticles: HelpArticle[] = [
         title: "A failed courier order holds the money",
         text: "If the vendor refuses the order, the shipment stays paid, ops get a critical `COURIER_BOOKING_FAILED` notification, and nothing is refunded or cancelled automatically. Fix and retry, book by hand and record the AWB, or cancel and refund with an admin.",
       },
+      {
+        type: "list",
+        items: [
+          "**Bookings that go quiet are failed for you.** Every 15 minutes a check marks any paid booking still waiting on its courier (or carrier) after an hour as failed, with the reason \"No result from the booking job\", and raises the same critical notification. This catches a job that never started or stopped without reporting.",
+          "**The customer sees it too.** After a failure, or an hour with no label, their shipment page says the label is delayed and offers **Tell our team**. A press raises a critical notification titled \"customer is asking about their waybill\", once per shipment.",
+          "**An order sent with no answer is not sent again.** **Pushed to courier** is stamped just before the order goes to the vendor. If a run dies after that with no order id, or the vendor's reply could not be read, SpeedoPost and Delipack bookings stop instead of retrying, because neither can be asked whether the order landed. A failure before the order went out (a missing service, bad data) or a clear refusal from the vendor never triggers this: its own error is shown and Retry is safe. Check the vendor panel, then press **Book with courier**: that clears the stamp and sends again.",
+        ],
+      },
       { type: "heading", text: "Vendors" },
       {
         type: "list",
         items: [
           "**Shipmozo**: books and tracks. Its webhook moves domestic statuses.",
-          "**SpeedoPost**: quotes (B2B freight only) and can book, but has never booked live and needs `SPEEDOPOST_CLIENT_CODE`. Watch the first one closely. Tracking is pull only: status does not move on its own.",
+          "**SpeedoPost**: quotes (B2B freight only) and can book, but has never booked live and needs `SPEEDOPOST_CLIENT_CODE`. Watch the first one closely. An order that failed without a clear answer is not retried: check the SpeedoPost panel before **Book with courier**. Each booking registers a new pickup warehouse and then waits a minute before placing the order, so SpeedoPost labels arrive about a minute later than other couriers. SpeedoPost quotes some services (for example Delhivery B2B 6CFT) that its own service list leaves out; those now book as freight instead of failing. Tracking is pull only: status does not move on its own.",
           "**Delipack**: Delhivery B2B (LTL) freight on Delipack's Delhivery account, shown to customers as \"Delhivery\". Quotes, books, labels and tracks. Both of our Delipack accounts are priced and the customer sees the cheaper; the LR is booked on the account that quoted, shown as **Vendor account** under Booking reference. The AWB is the LR number. Watch the first live bookings closely.",
           "**Delipack documents**: on a Delipack booking, the Courier card has **LR copy**, **Proof of delivery** (once delivered) and **Re-print label**, fetched live from Delipack.",
+          "**Delipack North account needs the goods invoice.** Delhivery refuses a North booking without the customer's invoice file, so the booking attaches the uploaded invoice on its own. Customers cannot pay for a North rate without uploading one: the Rates step asks for it, or they choose another rate. If an older booking still fails for it, upload the invoice under the shipment's documents and press **Book with courier**. The B2B account needs no file.",
+          "**A new pickup address waits a minute.** The first Delipack booking from an address registers it with Delhivery, then waits about a minute before booking, as Delipack asks. A \"has not been configured\" refusal is retried on its own.",
           "**A Delipack manifest that failed without a clear answer is not retried.** Delhivery cannot be asked whether the LR landed, so check the Delipack panel for an LR with our ARN before pressing **Book with courier**, or a second consignment is created.",
         ],
       },
@@ -369,7 +387,7 @@ export const opsArticles: HelpArticle[] = [
     order: 7,
     audiences: ["arena-ops"],
     keywords: ["skip payment", "pay on arrival", "deferred", "collection", "record payment", "write off", "payment pending", "collect at hub"],
-    updated: "2026.11.21",
+    updated: "2026.12.25",
     related: ["ops-international-bookings", "ops-accounts"],
     blocks: [
       {
@@ -390,6 +408,7 @@ export const opsArticles: HelpArticle[] = [
           "Any staff member can record a payment. Only admins can **reverse** one (entered against the wrong booking) or **write off** a balance.",
           "Admins see every open balance under Wallets, **Collections**, with how long each has waited.",
           "An uncollected balance raises a `COLLECTION_OVERDUE` notification, escalating the longer it waits.",
+          "If the customer used a coupon or reward points, the booking page shows them under the total with what they pay. The amount to collect is already the total after both.",
         ],
       },
     ],
@@ -653,7 +672,7 @@ export const opsArticles: HelpArticle[] = [
     audiences: ["arena-ops"],
     routes: [{ scope: "arena", path: "/notifications" }],
     keywords: ["bell", "inbox", "alerts", "critical", "courier booking failed", "stuck", "payment failed", "collection overdue", "quote expiring", "sweep degraded"],
-    updated: "2026.11.21",
+    updated: "2026.12.22",
     related: ["ops-status-and-tracking", "ops-carrier-auto-booking", "ops-pay-on-arrival"],
     blocks: [
       {
@@ -661,7 +680,7 @@ export const opsArticles: HelpArticle[] = [
         head: ["Kind", "Means", "Do"],
         rows: [
           ["Booking placed", "A tenant just booked", "Pick it up from Awaiting ops"],
-          ["Courier booking failed", "A paid booking the carrier, courier or pickup vendor refused. Money held", "Fix and retry, or book by hand. Critical"],
+          ["Courier booking failed", "A paid booking the carrier, courier or pickup vendor refused, one with no result after an hour, or a customer pressing **Tell our team**. Money held", "Fix and retry, or book by hand. Critical"],
           ["Shipment stuck", "In one status past its tolerance, or a carrier problem scan", "Find out why and update the customer"],
           ["Collection overdue", "A pay-on-arrival balance nobody has collected", "Collect, or ask an admin to write it off"],
           ["Payment failed (admins)", "A top-up the bank rejected", "Check with the customer"],

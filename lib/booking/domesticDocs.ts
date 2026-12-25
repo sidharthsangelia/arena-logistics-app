@@ -31,6 +31,21 @@
 import type { ShipmentDocType } from "@/generated/prisma";
 import type { BookingFormData, DomesticDocs } from "@/types/booking.types";
 import { totalDeclaredValue } from "@/lib/booking/cargo";
+import { delipackAccountRequiresInvoiceCopy } from "@/lib/delipack/accountKeys";
+
+/**
+ * Whether the chosen service's carrier refuses the booking without the goods
+ * invoice attached, whoever is sending. Today that is one Delipack account
+ * (Delhivery requires the invoice file on its manifests). Asked of the service,
+ * not the sender, so an individual who picks it is told to upload one at the
+ * point of choosing, instead of the booking failing after payment.
+ */
+export function serviceRequiresInvoice(
+  service: { vendorId?: string | null; courierId?: string | null } | null | undefined,
+): boolean {
+  if (!service) return false;
+  return service.vendorId === "delipack" && delipackAccountRequiresInvoiceCopy(service.courierId);
+}
 
 /**
  * The value above which an e-way bill is required under the GST rules. The
@@ -133,6 +148,8 @@ export interface DomesticDocRequirement {
   receiverIsCompany: boolean;
   declaredValue: number;
   needsEwayBill: boolean;
+  /** The tax invoice is required because of the service chosen, not the sender. */
+  invoiceForService: boolean;
 }
 
 /**
@@ -148,15 +165,17 @@ export interface DomesticDocRequirement {
  * optional extra. Ops can reconcile the rare branch-transfer case by hand.
  */
 export function domesticDocRequirement(
-  data: Pick<BookingFormData, "consignor" | "consignee" | "boxes">,
+  data: Pick<BookingFormData, "consignor" | "consignee" | "boxes"> &
+    Partial<Pick<BookingFormData, "selectedService">>,
 ): DomesticDocRequirement {
   const senderIsCompany = isCompanyParty(data.consignor);
   const receiverIsCompany = isCompanyParty(data.consignee);
   const declaredValue = totalDeclaredValue(data.boxes ?? []);
   const needsEwayBill = declaredValue > EWAY_BILL_THRESHOLD;
+  const invoiceForService = !senderIsCompany && serviceRequiresInvoice(data.selectedService);
 
   const required: DomesticDocKey[] = [];
-  if (senderIsCompany) required.push("taxInvoice");
+  if (senderIsCompany || invoiceForService) required.push("taxInvoice");
   if (needsEwayBill) required.push("eWayBill");
 
   return {
@@ -166,12 +185,14 @@ export function domesticDocRequirement(
     receiverIsCompany,
     declaredValue,
     needsEwayBill,
+    invoiceForService,
   };
 }
 
 /** The required documents this booking has not attached yet. */
 export function missingDomesticDocs(
-  data: Pick<BookingFormData, "consignor" | "consignee" | "boxes" | "domesticDocs">,
+  data: Pick<BookingFormData, "consignor" | "consignee" | "boxes" | "domesticDocs"> &
+    Partial<Pick<BookingFormData, "selectedService">>,
 ): DomesticDocKey[] {
   const { required } = domesticDocRequirement(data);
   return required.filter((key) => !data.domesticDocs?.[key]);
