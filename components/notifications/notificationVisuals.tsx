@@ -6,6 +6,7 @@ import {
   Clock,
   CreditCard,
   FileClock,
+  Gift,
   HandCoins,
   Megaphone,
   PackageCheck,
@@ -42,6 +43,7 @@ export const KIND_ICONS: Record<NotificationKindKey, LucideIcon> = {
   RATE_SWEEP_DEGRADED: TableProperties,
   SHIPMENT_STATUS: PackageCheck,
   ARENA_MESSAGE: Megaphone,
+  REWARDS: Gift,
 };
 
 export interface SeverityTone {

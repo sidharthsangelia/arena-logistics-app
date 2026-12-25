@@ -16,6 +16,11 @@ import {
   WalletBalanceIndicator,
   WalletBalanceIndicatorSkeleton,
 } from "@/components/wallet/WalletBalanceIndicator";
+import {
+  RewardsPointsIndicator,
+  RewardsPointsIndicatorSkeleton,
+} from "@/components/rewards/RewardsPointsIndicator";
+import { rewardsEnabled } from "@/lib/rewards/flags";
 import { HeaderBell } from "@/components/notifications/HeaderBell";
 import { NotificationBellSkeleton } from "@/components/notifications/NotificationBell";
 import { HelpHeaderControls } from "@/components/help/HelpHeaderControls";
@@ -79,6 +84,13 @@ export default async function DashboardLayout({
                 basePath="/"
                 isBusinessAssociate={org.isBusinessAssociate}
               />
+              {/* Reward points beside the balance. The env switch is read here so
+                  the skeleton only reserves space when the chip will show. */}
+              {rewardsEnabled() && (
+                <Suspense fallback={<RewardsPointsIndicatorSkeleton />}>
+                  <RewardsPointsIndicator orgId={org.id} />
+                </Suspense>
+              )}
               <Suspense fallback={<WalletBalanceIndicatorSkeleton />}>
                 <WalletBalanceIndicator orgId={org.id} />
               </Suspense>

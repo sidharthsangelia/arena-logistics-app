@@ -26,6 +26,7 @@ import {
   totalChargeableWeight,
   totalDeclaredValue,
 } from "@/lib/booking/cargo";
+import type { RewardsEstimateContext } from "@/lib/rewards/estimate";
 import { RateOptionPicker, quoteToServiceOption } from "../RateOptionPicker";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -106,6 +107,8 @@ interface ServiceSelectionStepProps {
   setValue: UseFormSetValue<BookingFormData>;
   errors: FieldErrors<BookingFormData>;
   formData: BookingFormData;
+  /** "Earn about ₹X" on the cards; null when rewards are off. */
+  rewards?: RewardsEstimateContext | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -160,6 +163,7 @@ export default function ServiceSelectionStep({
   setValue,
   errors,
   formData,
+  rewards,
 }: ServiceSelectionStepProps) {
   const [quotes, setQuotes] = useState<RateQuote[]>([]);
   const [vendorErrors, setVendorErrors] = useState<{ vendorId: string; message: string }[]>([]);
@@ -281,6 +285,7 @@ export default function ServiceSelectionStep({
           selectedKey={selectedService?.productCode ?? null}
           onSelect={(q) => setValue("selectedService", quoteToServiceOption(q), { shouldValidate: true })}
           showCarrierLogo
+          earnEstimate={rewards ? { ctx: rewards, mode: "INTERNATIONAL" } : null}
         />
       )}
 

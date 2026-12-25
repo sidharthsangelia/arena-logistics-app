@@ -9,6 +9,7 @@ import { ShipmentMode, ShipmentStatus } from "@/generated/prisma";
 import { SHIPMENTS_LIST_TAG, SHIPMENTS_COUNTS_TAG } from "@/queries/shipments";
 import { sendShipmentMilestoneEmail } from "@/lib/email/shipment/send";
 import { notifyShipmentStatusChanged } from "@/lib/notifications/emit";
+import { syncShipmentRewards } from "@/lib/rewards/ledger";
 import {
   isAutoAdvanceable,
   shipmentStatusRank,
@@ -144,6 +145,11 @@ export async function applyCarrierStatus(
   // is deferred since nobody is waiting on it.
   const { sent: emailed } = await sendShipmentMilestoneEmail(shipmentId, newStatus);
   after(() => notifyShipmentStatusChanged(shipmentId, newStatus));
+
+  // Unlock the booking's points on delivery. Awaited because this also runs
+  // from the tracking job, where nothing is waiting on a response anyway; it
+  // never throws.
+  await syncShipmentRewards(shipmentId);
 
   Sentry.addBreadcrumb({
     level: "info",

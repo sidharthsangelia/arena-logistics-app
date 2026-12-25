@@ -10,10 +10,47 @@
  * No "use client" and no hooks, so a loading.tsx can render it directly.
  */
 
-import { Wallet } from "lucide-react";
+import { Gift, Wallet } from "lucide-react";
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+export type WalletPageTab = "wallet" | "rewards";
+
+/**
+ * The Wallet / Rewards switch, shown only while the rewards program is on.
+ * Without onValueChange it renders inert, for loading.tsx: same size, same
+ * colours, so nothing moves when the page takes over.
+ */
+export function WalletPageTabs({
+  value,
+  onValueChange,
+}: {
+  value: WalletPageTab;
+  onValueChange?: (tab: WalletPageTab) => void;
+}) {
+  const inert = !onValueChange;
+  return (
+    <Tabs
+      value={value}
+      onValueChange={(v) => onValueChange?.(v as WalletPageTab)}
+      className={inert ? "pointer-events-none" : undefined}
+      aria-hidden={inert || undefined}
+    >
+      <TabsList>
+        <TabsTrigger value="wallet" tabIndex={inert ? -1 : undefined}>
+          <Wallet className="h-4 w-4" />
+          Wallet
+        </TabsTrigger>
+        <TabsTrigger value="rewards" tabIndex={inert ? -1 : undefined}>
+          <Gift className="h-4 w-4" />
+          Rewards
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
+}
 
 export function WalletBalanceCard({
   amount,

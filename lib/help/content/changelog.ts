@@ -1,6 +1,80 @@
 import "server-only";
 
-import type { HelpRelease } from "../types";
+import {
+  rewardsCouponsSwitchOn,
+  rewardsRedemptionSwitchOn,
+  rewardsSwitchOn,
+  rewardsTiersSwitchOn,
+  rewardsTopUpBonusSwitchOn,
+} from "@/lib/rewards/switch";
+import type { ChangelogEntry, HelpRelease } from "../types";
+
+/**
+ * Customer-facing rewards news is listed only once the program is switched on
+ * in this deployment, for the same reason as its guide (content/rewards.ts).
+ */
+const rewardsCustomerEntries: ChangelogEntry[] = rewardsSwitchOn()
+  ? [
+      {
+        kind: "new",
+        title: "Earn reward points on every shipment",
+        body: "Every booking now earns points worth ₹1 each, unlocked when the shipment is delivered. Rates on the booking form show what each would earn, and bonuses are paid on your first delivery, on milestones and on your anniversary with us. See them on **Wallet** under **Rewards**.",
+        audiences: ["standard", "ba"],
+        articles: ["rewards"],
+      },
+      ...(rewardsRedemptionSwitchOn()
+        ? [
+            {
+              kind: "new" as const,
+              title: "Use your reward points on a booking",
+              body: "On the last step of a booking, turn on **Use reward points** to take them off the total. The most you can use is filled in for you. Your tax invoice shows the points as a discount, and cancelling the booking gives them back.",
+              audiences: ["standard", "ba"] as ChangelogEntry["audiences"],
+              articles: ["rewards", "invoices"],
+            },
+          ]
+        : []),
+      {
+        kind: "improved" as const,
+        title: "More from your reward points",
+        body: "Your booking confirmation, confirmation email and tax invoice now say how many points a booking earns. Your points now sit at the top of every page beside your wallet balance; click them for points on the way and your next milestone. The bell and your email tell you when points unlock, are used or are about to expire, and a weekly summary arrives on Mondays. Boosted points offers show on your dashboard and the **Rewards** tab.",
+        audiences: ["standard", "ba"] as ChangelogEntry["audiences"],
+        articles: ["rewards", "notifications"],
+      },
+      ...(rewardsTiersSwitchOn()
+        ? [
+            {
+              kind: "new" as const,
+              title: "Reward tiers",
+              body: "Each month your account is placed in a tier based on how you ship with us. Higher tiers earn more points per booking and keep them longer. See your tier and what helps on **Wallet** under **Rewards**.",
+              audiences: ["standard", "ba"] as ChangelogEntry["audiences"],
+              articles: ["rewards"],
+            },
+          ]
+        : []),
+      ...(rewardsTopUpBonusSwitchOn()
+        ? [
+            {
+              kind: "new" as const,
+              title: "Bonus points on wallet top-ups",
+              body: "Larger wallet top-ups now earn bonus reward points, which unlock once you have spent the amount on shipments.",
+              audiences: ["standard", "ba"] as ChangelogEntry["audiences"],
+              articles: ["rewards", "wallet"],
+            },
+          ]
+        : []),
+      ...(rewardsCouponsSwitchOn()
+        ? [
+            {
+              kind: "new" as const,
+              title: "Coupons and offers at checkout",
+              body: "The last step of a booking now has a **Coupon** box. Type a code, tap an offer made for your account, or keep an offer applied for you. A coupon takes a percentage off or adds bonus points, and your current offers are listed on **Wallet** under **Rewards**.",
+              audiences: ["standard", "ba"] as ChangelogEntry["audiences"],
+              articles: ["rewards"],
+            },
+          ]
+        : []),
+    ]
+  : [];
 
 /**
  * What's new. Newest release FIRST.
@@ -13,6 +87,122 @@ import type { HelpRelease } from "../types";
  * only for Arena staff, and Arena ops never see one tagged only for admins.
  */
 export const releases: HelpRelease[] = [
+  {
+    version: "2026.12.25",
+    entries: [
+      ...rewardsCustomerEntries,
+      {
+        kind: "improved",
+        title: "Download label gets the Arena label",
+        body: "Where a shipment has an Arena label as well as the carrier's, the **Download label** button at the top of the shipment page now downloads the Arena one. Both carry the same waybill and barcode, and both are still under **Documents**.",
+        audiences: ["standard", "ba"],
+        articles: ["shipping-labels"],
+      },
+      {
+        kind: "new",
+        title: "Reward points, first release (off until switched on)",
+        body: "Bookings can now earn reward points: pending at booking, unlocked on delivery (and full payment for pay at hub), voided on cancellation or write-off. Welcome, milestone and anniversary bonuses, yearly expiry, a daily catch-up and ledger check. Customers get a **Rewards** tab on their wallet and **Earn about ₹X** on booking rates; admins get a **Rewards** card on each account. Nothing happens until `REWARDS_ENABLED` and `REWARDS_PROGRAM_START` are set. Spending points comes next.",
+        audiences: ["arena-admin"],
+        articles: ["ops-rewards"],
+      },
+      {
+        kind: "new",
+        title: "Spending reward points at checkout (off until switched on)",
+        body: "Customers can take points off a booking on the review step, within a per-mode minimum and percentage cap and a margin guard of half the markup, once their balance reaches 50. Everything is re-checked in the booking transaction, the wallet is charged the net, pay at hub collections chase the net, and the tax invoice prints a **Discount (reward points)** line that lowers taxable value. Cancelling returns the points. Needs `REWARDS_REDEMPTION_ENABLED` on top of `REWARDS_ENABLED`; switch it on only after CA sign-off on the GST treatment.",
+        audiences: ["arena-admin"],
+        articles: ["ops-rewards"],
+      },
+      {
+        kind: "new",
+        title: "Coupons (off until switched on)",
+        body: "Admins can create percent off and bonus points coupons under **Coupons**: public codes, offers for chosen accounts, and auto-applied offers, with rules for account type, mode, countries, minimum total, first booking, dates and use limits. Saving, switching on and changing the account list ask you to confirm it is you, and every change is recorded. At checkout the coupon comes off before points, inside the same margin guard, is re-checked and counted under a lock in the booking transaction, prints as its own discount line on the tax invoice, and is given back on cancellation. Customers see none of it until `REWARDS_COUPONS_ENABLED` is set; switch it on only after CA sign-off.",
+        audiences: ["arena-admin"],
+        articles: ["ops-rewards"],
+      },
+      {
+        kind: "improved",
+        title: "Reward points on pay at hub bookings",
+        body: "Once customers can spend reward points or use coupons, a booking that used them shows the discount and what the customer pays under its total. The amount to collect is already net of both.",
+        audiences: ["arena-ops"],
+        articles: ["ops-pay-on-arrival"],
+      },
+      {
+        kind: "new",
+        title: "Rewards admin: overview, settings, campaigns, tiers",
+        body: "**Coupons** in the sidebar is now **Rewards**, with four tabs. **Overview** shows outstanding points as a liability, what is pending and expiring, monthly issue, use and expiry, and cost against markup. **Settings** edits every number as a draft, simulates it on real bookings, and publishes it as a version after you confirm it is you. **Campaigns** run time-boxed points multipliers with an optional banner. Each account's **Rewards** card now shows tier, pin and score, and lets you adjust points and pin a tier. Tiers need `REWARDS_TIERS_ENABLED`, the top-up bonus `REWARDS_TOPUP_BONUS_ENABLED`.",
+        audiences: ["arena-admin"],
+        articles: ["ops-rewards"],
+      },
+      {
+        kind: "new",
+        title: "Customer payment tick on manual wallet credits",
+        body: "When adding money by hand, tick **This is a customer payment** for money the customer paid us. Only those credits, and Razorpay top-ups, can earn the reward points top-up bonus.",
+        audiences: ["arena-admin"],
+        articles: ["ops-wallets"],
+      },
+      {
+        kind: "new",
+        title: "Credit notes for cancelled bookings (off until switched on)",
+        body: "With `INVOICE_CREDIT_NOTES_ENABLED` set, a booking still cancelled a day after ops cancel it gets a credit note reversing its tax invoice, numbered in the `ARNCN` series, and the invoice is marked cancelled. Waits on CA sign-off.",
+        audiences: ["arena-admin"],
+        articles: ["ops-invoices"],
+      },
+    ],
+  },
+  {
+    version: "2026.12.22",
+    entries: [
+      {
+        kind: "improved",
+        title: "Delayed labels now tell you what to do",
+        body: "If a shipping label cannot be issued automatically, or has not arrived within an hour, you now get a notification and the shipment page says so instead of promising it in a minute. This covers domestic and international shipments. Your booking and payment stay safe, nothing is cancelled, and **Tell our team** gets a person to finish it, or you can email us from the same place.",
+        audiences: ["standard", "ba"],
+        articles: ["shipping-labels"],
+      },
+      {
+        kind: "improved",
+        title: "No more bookings stuck at pending, domestic or export",
+        body: "Every 15 minutes, any paid booking still waiting on its courier or carrier after an hour is marked failed and raises a critical notification, so a job that never ran no longer hides. Customers can press **Tell our team** on a delayed label, which raises one too. The customer is sent a notification that their label is delayed, with no cause named. Orders sent to a vendor that can't be asked whether they landed (SpeedoPost, Delipack, and every export vendor) are no longer sent again after an unanswered attempt: check the vendor panel, then **Book with courier** or **Book with carrier**. Vendor calls now time out well inside the job's limit; the Aramex booking timeout moved from 90 to 50 seconds.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-domestic-bookings", "ops-carrier-auto-booking", "ops-notifications"],
+      },
+      {
+        kind: "improved",
+        title: "Download your label and invoice from the top of the shipment page",
+        body: "Two buttons at the top of every shipment page download the shipping label and the tax invoice, so there is no scrolling to Documents. Each reads pending until its file is ready.",
+        audiences: ["standard", "ba"],
+        articles: ["shipping-labels"],
+      },
+      {
+        kind: "improved",
+        title: "Some rates ask for your invoice up front",
+        body: "A few freight rates are only accepted by the carrier with a copy of your invoice. If you pick one, the Rates step asks you to upload it there, or you can choose another rate. Your booking no longer gets stuck after payment for a missing invoice.",
+        audiences: ["standard", "ba"],
+        articles: ["book-domestic"],
+      },
+      {
+        kind: "fixed",
+        title: "SpeedoPost books every service it quotes, and errors say what really happened",
+        body: "SpeedoPost quotes some freight services that its own service list leaves out, such as Delhivery B2B 6CFT, and those bookings failed after payment. They now book. A booking that fails before its order goes out, or that the vendor refuses outright, now shows that error and can be retried at once, instead of being reported as an order sent with no answer.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-domestic-bookings"],
+      },
+      {
+        kind: "fixed",
+        title: "SpeedoPost waits a minute after creating its pickup warehouse",
+        body: "A SpeedoPost booking now pauses about a minute between registering the pickup warehouse and placing the order, so the order does not reach a courier that has not yet been told about the address. SpeedoPost labels arrive about a minute later as a result.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-domestic-bookings"],
+      },
+      {
+        kind: "fixed",
+        title: "Delipack bookings attach the invoice and wait for new pickup addresses",
+        body: "Delipack North bookings now attach the customer's uploaded invoice, which Delhivery requires on that account. Customers who pick a North rate without an invoice are asked to upload one on the Rates step or choose another rate, and the booking is refused at payment without it, so these no longer reach ops. The first booking from a new pickup address now waits about a minute after registering it, and a \"has not been configured\" refusal is retried on its own.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-domestic-bookings"],
+      },
+    ],
+  },
   {
     version: "2026.12.21",
     entries: [
@@ -28,6 +218,18 @@ export const releases: HelpRelease[] = [
         title: "Delhivery freight for heavier domestic shipments",
         body: "Domestic bookings can now be placed on Delhivery's part-truckload freight service, with a pickup arranged for you, the label ready to print and tracking on the shipment page. It is priced on a minimum chargeable weight, so it suits heavier, multi-box consignments best.",
         audiences: ["standard", "ba"],
+      },
+    ],
+  },
+  {
+    version: "2026.12.20",
+    entries: [
+      {
+        kind: "new",
+        title: "Bulk invoices from a vendor sheet",
+        body: "**Invoices > Bulk import** turns a vendor's shipment sheet, such as Delipack's monthly bill summary, into one GST invoice per shipment. Choose which customer each block of rows is billed to, set a markup per charge in rupees or percent, check every row, and issue them all in one numbered run. Column choices and charge names are remembered for the vendor's next file. PDFs are made when you download a range of invoice numbers as a ZIP.",
+        audiences: ["arena-admin"],
+        articles: ["ops-bulk-invoice-import"],
       },
     ],
   },

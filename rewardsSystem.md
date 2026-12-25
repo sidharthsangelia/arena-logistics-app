@@ -1,539 +1,733 @@
-# Arena Rewards System
+# Arena Rewards System (v2)
 
-This document is the single source of truth for how the reward point system works. It covers the customer promise, the earning math, the redemption rules, the data model, the admin controls, the client experience, and the exact places it hooks into the codebase. Read this before changing any reward logic.
+This document is the single source of truth for the Arena loyalty program: reward points, loyalty tiers, coupons, bonuses, and how they touch bookings, wallets, payment collection, and GST invoices. Read it before changing any reward logic.
 
-The copy in this product avoids em dashes on purpose. Keep it that way in every user facing string.
+- Status: v2, revamped 2026.12.22. Replaces the July 2026 v1. **All six phases built 2026.12.25**, each off until switched on; see sections 23 to 26 for what was built and where it differs from this spec.
+- Product copy in this program never uses em dashes. Keep it that way in every user facing string, email, and help article.
+- Open items that block a phase are listed in section 21. Everything else in here is decided.
+
+---
+
+## 0. Decision log (v2)
+
+These were decided on 2026.12.22 and override anything in v1.
+
+| # | Topic | Decision |
+|---|---|---|
+| D1 | GST treatment | Points and coupons are a **discount printed on the tax invoice**. They lower the taxable value, so GST is charged on the lower amount. Needs CA sign-off before phase 1 ships (section 21). |
+| D2 | Earn model | **Tiers driven by a loyalty score.** The v1 falling curve (2% to 0.8%) is dropped because it paid loyal customers the least. No rate boost for new orgs; they get the one-time welcome bonus only. |
+| D3 | Score inputs | Spend and volume, relationship (tenure and regularity), quality signals (cancellations, KYC, failed bookings). Payment behaviour is **not** a score input. Weights and tier cut-offs are decided later with management and are admin settings. |
+| D4 | Score visibility | Customers see their tier, progress to the next tier, and plain hints. Never the raw score or the weights. |
+| D5 | Score cadence | Recomputed monthly. Upgrades apply at once. A downgrade only applies after the score stays below the tier for 3 monthly runs in a row. |
+| D6 | BA orgs | **Same ladder and same rates as standard orgs.** No separate BA rate. |
+| D7 | Tier perks | Earn rate plus **longer point expiry** per tier. No other perks in v2. |
+| D8 | Payment mode | New orgs stay **prepaid by default** (`Org.skipPayment = false`, as today). Pay-at-hub stays an ops-granted exception. The v1 "graduate to prepaid" funnel and conversion bonus are dropped. |
+| D9 | Prepaid multiplier | Kept. Pay-at-hub shipments earn the tier rate times `payAtHubMultiplier` (default 0.8). |
+| D10 | Redemption floor | **Per mode.** International and domestic each have their own minimum shipment value and cap percent. |
+| D11 | Vesting | Prepaid: unlock at delivery. Pay-at-hub: unlock when **delivered AND fully paid**. A write-off voids the points. |
+| D12 | Who redeems | Any org member who can book may redeem. Org admins are notified and see it in the ledger. |
+| D13 | Coupons v1 | Types: **percent off with a rupee maximum**, and **bonus points**. Distribution: **public codes**, **org-specific codes**, **auto-applied offers**. No bulk unique codes in v2. |
+| D14 | Stacking | One coupon per shipment. Coupon first, then points, then points are earned on what was actually paid. |
+| D15 | Margin guard | Total discount (coupon plus points) on a shipment can use at most `maxDiscountShareOfMarkup` of the markup earned on it. |
+| D16 | Extras | Keep milestones and the anniversary bonus. Add a **wallet top-up bonus**. Show **"Earn ₹X"** on rate cards. No referral program in v2. |
+| D17 | Manual invoices | Off-platform manual invoices **neither earn points nor count toward the score**. Rewards are for bookings made on the platform. |
+| D18 | Admin protection | Arena org admin (`requireArenaAdmin()`) **plus Clerk re-verification** for sensitive actions. The v1 shared env PIN is dropped. |
+| D19 | Build order | Points core first, then redemption, coupons, score and tiers, admin panel, extras (section 22). |
 
 ---
 
 ## 1. The promise (what the customer sees)
 
-One point equals one rupee. Always. That is the whole mental model for a customer. If they have 150 points, that is 150 rupees they can put toward a future shipment.
+One point equals one rupee. If an org has 150 points, that is 150 rupees off a future shipment.
 
-Everything else in this document (curves, vesting, campaigns, classifiers) is machinery that stays behind the scenes. The customer never needs to understand it. The wallet shows them a rupee value, a pending value, and what unlocks next. That is it.
+The customer sees four things and nothing more: their rupee balance, what is pending and why, their tier and how to reach the next one, and any coupon or offer they can use right now. The score, weights, multipliers, and ceilings stay behind the scenes.
 
-Principles we hold to:
+Principles:
 
-1. Every shipment earns something. There is no minimum shipment value to earn.
-2. Points are shown in rupees, never in abstract units the customer has to translate.
-3. New customers feel the most generosity early, then the rate settles to a steady state.
-4. We never pay out of our own pocket on tiny shipments, so redemption has a floor.
-5. We keep a buffer on big shipments by earning on freight only, not on taxes and surcharges.
-6. Normal orgs are the focus. Business Associates already get a discount, so they earn a small flat gesture.
-
----
-
-## 2. Two kinds of account
-
-The platform has one `Org` model with an `isBusinessAssociate` boolean. The reward engine keys off that same flag. There is no new account type.
-
-- Normal org: gets the full tiered earn curve (section 4).
-- Business Associate (BA) org: gets a flat low earn rate (section 4), because their reward is already baked into a lower markup.
-
-When a BA books on behalf of one of their clients, the points always accrue to the BA org (the account that books and pays). Clients never log in and never hold points.
+1. Every eligible shipment earns something. There is no minimum shipment value to earn.
+2. Points are shown in rupees, never in abstract units.
+3. The more a customer ships with us, and the cleaner they ship, the more they earn. Loyalty is never punished.
+4. Discounts never eat the whole margin on a shipment (section 10).
+5. Points are earned on freight actually paid, never on GST, fuel, COD amounts, or discounts.
 
 ---
 
-## 3. The reward base (what the percentage is calculated on)
+## 2. Glossary
 
-Points are earned on freight only. Fuel surcharge, GST, and any other charge line are excluded. This protects our margin on larger shipments where taxes and surcharges inflate the total.
-
-The reward base for a shipment is:
-
-```
-rewardBaseAmount = markedUpFreight + firstMilePickupCharge
-```
-
-- `markedUpFreight` is the freight line the customer actually pays, after our markup, with fuel, GST, and other charges removed.
-- `firstMilePickupCharge` is the door to hub domestic courier charge (`Shipment.firstMileCharge`), included only when the customer opted into door pickup (`Shipment.pickupIncluded`).
-
-### 3.1 How we isolate pure freight
-
-Charge lines are not fully normalized across vendors, so we compute the freight base at booking time and freeze it on the shipment.
-
-- Shipmozo emits a clean `FREIGHT` line (`product.shipping_charges`) plus separate overhead lines (fuel and similar) plus `GST`. We take the `FREIGHT` line. See `lib/rate-adapters/vendors/shipmozo/shipmozo.adapter.ts`.
-- skart passes vendor charge names through as free text (`c.charge_name`) and its raw response also carries a `freight_amount`. We resolve freight from that. See `lib/rate-adapters/vendors/skart/skart.adapter.ts`.
-- Markup is applied as a uniform scale across every line (`lib/pricing/markup.ts`, MODE A), so the freight line in the snapshot is already marked up. No extra scaling is needed.
-
-A small charge classifier maps each vendor line into one of `FREIGHT`, `FUEL`, `TAX`, `OTHER`. Its keyword rules are visible and editable in the admin panel so a mislabeled vendor line can be corrected without a code change. If a shipment cannot be confidently classified, the classifier falls back to `totalWithoutTax` minus any recognized non freight lines, and logs a Sentry breadcrumb so we can review it.
-
-### 3.2 Snapshot, never recompute
-
-`rewardBaseAmount` is written onto the `Shipment` at booking time and never recomputed. This mirrors how `markupPercentApplied` and `chargesSnapshot` are frozen today, so historical points stay correct even if charge shapes or classifier rules change later.
-
----
-
-## 4. The earn curve
-
-The rate depends on the account type, on how many shipments the org has booked, and on whether the org is prepaid or deferred payment. There is one absolute rule above everything else: the everyday earn rate never exceeds a hard ceiling of 3% (`maxEarnPct = 3`). This is a config value and also a code safety rail.
-
-### 4.1 Standard (deferred) curve
-
-Every new signup starts as a deferred-payment org (section 16). The standard curve is what a deferred org earns. Let `n` be the ordinal of the shipment being booked, counting the org's non cancelled shipments (the first shipment is n = 1).
-
-| Shipment number (n) | Deferred rate |
+| Term | Meaning |
 |---|---|
-| 1 to 5 | 2.0% |
-| 6 to 15 | 1.6% |
-| 16 to 35 | glides from just under 1.6% down to 0.8% |
-| 36 and up | 0.8% |
+| Reward base | The freight a shipment's points are calculated on (section 4). |
+| Loyalty score | A number from 0 to 1000 computed monthly per org from weighted factors (section 5). |
+| Tier | A band of the loyalty score. Each tier has an earn rate and an expiry length. |
+| Batch | One positive ledger entry (an earn, a bonus) with its own expiry date. Redemption consumes batches oldest expiry first. |
+| Gross total | `quotedTotal`, the tax-inclusive price before any discount. |
+| Net payable | Gross total minus coupon discount minus points redeemed. What the wallet is debited, or what ops collect at the hub. |
+| Markup earned | The part of the pre-tax price that is Arena's markup on the vendor cost (section 10). |
 
-The glide is linear and smooth so there is never a hard cliff. Full formula:
+---
 
-```
-if n <= tier1End:        rate = tier1Pct        // 2.0%
-else if n <= tier2End:   rate = tier2Pct        // 1.6%
-else if n <= decayEndAt: rate = tier2Pct - (n - tier2End) * (tier2Pct - floorPct) / (decayEndAt - tier2End)
-else:                    rate = floorPct        // 0.8%
-```
+## 3. Accounts and who earns
 
-Default knobs: `tier1Pct = 2.0`, `tier1End = 5`, `tier2Pct = 1.6`, `tier2End = 15`, `floorPct = 0.8`, `decayEndAt = 35`.
+- The platform has one `Org` model with `isBusinessAssociate`. Rewards treat standard and BA orgs the same (D6). The only thing that differs is the margin guard, which naturally allows smaller discounts on BA shipments because their markup is lower.
+- Points belong to the org, never to a member and never to a BA's client. When a BA books for a client, the BA org earns.
+- Any member who can book may apply points and coupons (D12). Every redemption raises an in-app notification to the org's admins and shows in the ledger with the member's name.
+- Arena's own org and test orgs are excluded by a config list of org ids.
 
-### 4.2 Prepaid boost
+---
 
-Prepaid orgs (those who have topped up their wallet, section 16) earn at `prepaidMultiplier` times the standard curve. Default `prepaidMultiplier = 1.25`, which makes the prepaid curve exactly 2.5% / 2.0% / glide / 1.0%. The marketing line "prepaid earns 25% more" is literally true, and the prepaid top rate of 2.5% sits under the 3% ceiling.
+## 4. Eligible spend and the reward base
 
-| Shipment number (n) | Deferred | Prepaid (1.25x) |
+### 4.1 What earns
+
+| Source | Earns points | Counts toward score |
 |---|---|---|
-| 1 to 5 | 2.0% | 2.5% |
-| 6 to 15 | 1.6% | 2.0% |
-| 36 and up | 0.8% | 1.0% |
+| International booking on the platform | Yes | Yes |
+| Domestic booking on the platform | Yes | Yes |
+| First-mile pickup charge on a booking | Yes (part of the base) | Yes |
+| Manual (off-platform) invoice | No | No (D17) |
+| Wallet top-up | No (top-up bonus is separate, section 12.4) | No |
 
-A deferred org that converts to prepaid immediately jumps to the higher curve. This is the core bait for the prepaid push (section 16). BA orgs are not part of the deferred versus prepaid split (see 4.3).
-
-### 4.3 BA org rate
-
-Flat `baRatePct = 0.5%` on every shipment. No tiers, no decay, no prepaid split. Milestones and campaigns still apply.
-
-### 4.4 Campaign multiplier and the ceilings
-
-An active campaign (section 8) multiplies the rate. Campaigns are a deliberate, time-boxed exception and may push earning above the everyday 3% ceiling, up to a separate campaign ceiling (`campaignMaxPct`, default 6%).
+### 4.2 The base
 
 ```
-baseRate      = standard or prepaid or BA rate as above
-steadyRate    = min( baseRate, maxEarnPct )                       // everyday cap, 3%
-effectiveRate = min( baseRate * campaignMultiplier, campaignMaxPct )  // during a campaign, up to 6%
+grossFreight   = markedUpFreight + firstMileCharge      // pre-tax, after markup
+excluded       = fuel, GST, other surcharges, COD collectable amount
+discountShare  = (couponDiscount + pointsRedeemed) / grossTotal
+rewardBase     = grossFreight * (1 - discountShare)
 ```
 
-When no campaign is active, `effectiveRate = steadyRate`. When a campaign is active, the campaign ceiling applies instead of the everyday ceiling for that window only.
+Points are earned on what was actually paid. A shipment fully covered by discounts would earn nothing, though the caps in sections 8 and 10 make that impossible in practice.
 
-### 4.5 Points formula
+`markedUpFreight` uses the marked-up freight line, because markup is applied as a uniform scale across every line (`lib/pricing/markup.ts`). `firstMileCharge` is included only when the customer opted into door pickup (`Shipment.pickupIncluded`).
 
-```
-computed     = round( rewardBaseAmount * effectiveRate / 100 )
-pointsEarned = min( computed, maxPointsPerShipment )
-```
+### 4.3 Isolating freight across vendors
 
-Rounded to the nearest whole point (1 point = 1 rupee, so points are always integers). A single shipment can never earn more than `maxPointsPerShipment` (default 5,000), which stops one very large shipment from minting a huge amount of points. Set the knob blank to mean no cap. The `effectiveRate`, `rewardBaseAmount`, and `configVersionUsed` are snapshotted onto the reward transaction for audit.
+Charge lines differ by vendor. A charge classifier maps every snapshot line to `FREIGHT`, `FUEL`, `TAX`, `COD`, or `OTHER`. v1 only covered Shipmozo and sKart. v2 must cover every vendor that can be booked today:
 
-### 4.6 Worked examples
-
-Reward base 10,800 (freight 10,000 plus first-mile 800):
-
-- Deferred org, 3rd shipment, 2.0%, earns 216 points (pending).
-- Prepaid org, 3rd shipment, 2.5%, earns 270 points.
-- Prepaid org, 10th shipment, 2.0%, earns 216 points.
-- Prepaid org, 25th shipment, 1.5%, earns 162 points.
-- Prepaid org, 40th shipment, 1.0%, earns 108 points.
-- Prepaid org, 3rd shipment during a Diwali 2x campaign, 2.5% x 2 = 5.0% (within the 6% campaign ceiling), earns 540 points.
-
-Large shipment, prepaid org, freight 600,000, computed 2.5% = 15,000 points, but capped by `maxPointsPerShipment` (5,000) to earn 5,000 points.
-
-BA org, reward base 52,000 (freight 50,000 plus first-mile 2,000):
-
-- Any shipment, 0.5%, earns 260 points.
-
----
-
-## 5. Vesting and lifecycle
-
-Points move through clear states. This protects against booking to farm points and then cancelling.
-
-```
-Booked      -> EARN transaction created as PENDING
-Delivered   -> EARN flips to AVAILABLE, expiresAt set to now + 12 months
-Cancelled   -> EARN flips to VOIDED (before it ever became spendable)
-```
-
-- Pending points are shown in the wallet with a plain reason, not just a "Pending" label. For example "270 points, unlocks when this shipment is delivered". People instantly understand why they cannot use them yet. A growing pending balance is itself a reason to keep shipments moving.
-- Available points are spendable and count down toward expiry.
-- Expiry is 12 months after a batch becomes available. One simple rule for all point types (earned, milestone, anniversary): points expire 12 months after you receive them.
-- We warn before expiry (section 9).
-- Once a shipment is delivered and its points have vested, those points are kept for good. If the shipment is later returned or refunded, we do not claw the points back. Delivery happened, so we honor the reward. This avoids negative balances and the support mess of reversing already spent points, and the amounts are small.
-
-Redemption consumes available points oldest expiry first (FIFO), so a customer never loses points they could have spent.
-
----
-
-## 6. Redemption
-
-Redeeming lets a customer pay part of a future shipment with points. One point pays one rupee.
+- International: Shipmozo, sKart, Aramex (each contract), ShipGlobal.
+- Domestic: Shipmozo domestic, SpeedoPost, Delipack (Delhivery LTL), Shadowfax via the courier groups.
 
 Rules:
 
-- Minimum shipment value to redeem: the shipment total (`quotedTotal`) must be at least 2,000 rupees. Below that, the shipment still earns points, it just cannot have points redeemed on it.
-- Per shipment cap: points can cover at most 20% of the shipment total. On a 5,000 rupee shipment that is up to 1,000 rupees off.
-- Maximum redeemable on a shipment:
-
-```
-maxRedeemable = min( availablePoints, floor(0.20 * quotedTotal) )   // only if quotedTotal >= 2000
-```
-
-- Redemption is validated on the server. The client UI is a convenience, never the source of truth.
-- Redemption reduces the wallet cash debit at booking. The redeemed rupee value is deducted from the amount charged to the wallet, and a `REDEEM` reward transaction is written in the same database transaction as the booking, so points and money never desync.
-- If a shipment that had points redeemed on it is cancelled, the redeemed points are refunded back to the account.
-
-### 6.1 Revalidate at confirm, never trust the earlier quote
-
-The amount and the shipment can change between the moment a customer applies points and the moment they confirm. Never assume the quote stayed the same. At the final confirm step, the server recomputes everything from the current shipment and re-checks the rules before writing anything:
-
-- Recompute `quotedTotal` from the current shipment.
-- Re-check the minimum shipment value (`quotedTotal >= minRedeemValue`).
-- Re-check the cap (`redeemed <= floor(capPct * quotedTotal)`).
-- Re-check that the customer still has enough available points.
-
-Worked exploit this blocks: shipment is 2,200 rupees, customer applies 440 points, then edits the shipment down to 1,500 rupees. On confirm the server sees 1,500 is below the 2,000 floor and rejects or trims the redemption. The customer never gets a discount the new shipment does not qualify for. If the shipment total changes, `pointsEarned` is also recomputed from the new freight base before the earn transaction is written.
-
-### 6.2 Redemption for deferred-payment (pay-at-hub) orgs
-
-Deferred-payment orgs do not have a wallet debit at booking. They pay at the hub before the shipment flies. So redemption cannot reduce a wallet debit for them. Instead:
-
-- The redeemed rupee value reduces the amount ops collect at the hub. Example: a shipment costs 4,000 rupees, the customer redeems 200 points, so the amount payable at the hub becomes 3,800 rupees and ops collect 3,800.
-- The `REDEEM` transaction and the `pointsRedeemed` / `pointsRedeemedValue` snapshot are written at booking time exactly as for prepaid orgs. Only the money side differs (collected at hub, not debited from wallet).
-- The shipment's payable-at-hub amount is stored so ops see the reduced figure to collect.
-- If the customer never pays at the hub and the shipment is cancelled, the redeemed points are refunded (same rule as any cancellation) and the pending earn for that shipment is voided.
-
-This is safe because a deferred shipment only flies after payment is collected, so points can only be spent against shipments that are actually paid for.
-
-### 6.2b No double spend
-
-Point deduction happens only at final confirm, inside the booking transaction, with an atomic balance check (the same race-safe pattern the wallet debit already uses). Applying points on the review step is a UI intent, it does not reserve or move points. Two concurrent bookings cannot both spend the same points: the first to commit wins, the second re-reads the balance and fails the check. This makes the review step display best effort and the confirm step the single source of truth.
-
-The redemption cap and floor use `quotedTotal` (the full amount the customer pays), not the reward base. Earning uses the freight base, redeeming is capped against the whole bill.
+- The classifier reuses the canonical charge names in `lib/invoices/tax/chargeNames.ts` where a line is already normalised, and falls back to keyword rules (`RewardChargeRule`, admin editable) for raw vendor text.
+- When a line cannot be classified confidently, the fallback is pre-tax total minus every recognised non-freight line, plus a Sentry breadcrumb.
+- `rewardBaseAmount` is written onto the `Shipment` at booking and never recomputed, the same way `markupPercentApplied` and `chargesSnapshot` are frozen.
 
 ---
 
-## 7. Milestones
+## 5. Loyalty score and tiers
 
-One time bonus points when an org crosses a lifetime shipment count. These are the surprise moments.
+The score works like a game's difficulty rating: several factors, each normalised to 0..1, are weighted and summed into one number. The engine supports the factors below. **Which ones are switched on, their weights, and the tier cut-offs are decided with management (section 21) and are all admin settings.** The defaults here are placeholders so the engine and simulator can run.
 
-Default ladder:
+### 5.1 Factors
 
-| Delivered shipments | Bonus |
+Every factor looks at a trailing 12-month window of **delivered, platform-booked** shipments, in IST.
+
+| Group | Factor | Normalisation (placeholder) | Weight (placeholder) |
+|---|---|---|---|
+| Spend and volume | Net spend (sum of net payable) | `min(spend / spendTarget, 1)`, spendTarget 5,00,000 | 35% |
+| Spend and volume | Delivered shipment count | `min(count / countTarget, 1)`, countTarget 120 | 25% |
+| Relationship | Tenure | `min(monthsSinceFirstDelivery / 24, 1)` | 10% |
+| Relationship | Regularity | months with at least one booking in the last 6, divided by 6 | 15% |
+| Quality | Cancellation rate | `1 - min(cancelRate / 0.25, 1)` | 10% |
+| Quality | KYC complete | 1 if KYC is approved or waived, else 0 | 5% |
+| Quality | Failed or held bookings | penalty: minus `failedPenaltyPerBooking` points per carrier-failed or ops-held booking, capped | penalty |
+
+```
+raw   = sum( weight_i * factor_i ) * 1000      // 0..1000
+score = max( 0, raw - penalties )
+```
+
+Payment behaviour is deliberately not a factor (D3). Prepaid versus pay-at-hub is handled by the earn multiplier instead (section 6).
+
+### 5.2 Tiers
+
+Four tiers. Names, cut-offs, rates, and expiry are placeholders until management signs off.
+
+| Tier | Score from | Earn rate | Point expiry |
+|---|---|---|---|
+| Blue | 0 | 1.0% | 12 months |
+| Silver | 250 | 1.5% | 12 months |
+| Gold | 500 | 2.0% | 18 months |
+| Platinum | 750 | 2.5% | 24 months |
+
+- New orgs start in the lowest tier. There is no new-customer rate boost (D2). They get the welcome bonus (section 12.1).
+- BA orgs use the same table (D6).
+- Expiry length is taken from the tier the org is in **when a batch vests**, and is frozen on that batch. A later downgrade never shortens points already earned.
+
+### 5.3 Recompute cadence
+
+- A monthly job (1st of each month, IST) recomputes every active org's score and writes a `LoyaltyScoreSnapshot` row with every factor value, weight, and config version used. This is the audit trail for "why am I Silver".
+- Upgrade: applied immediately when the monthly score crosses a higher cut-off.
+- Downgrade: applied only if the score is below the current tier's cut-off for 3 consecutive monthly runs (`downgradeGraceMonths`, default 3).
+- Admins can pin an org to a tier with a reason and an expiry date (goodwill, enterprise deals). Pins are audited.
+- The tier used to earn on a shipment is the tier **at booking time**, snapshotted on the earn transaction.
+
+### 5.4 What the customer sees (D4)
+
+- Their tier name and its benefits (earn rate in plain words, expiry length).
+- A progress bar to the next tier, driven by the score but shown without numbers ("You are about two thirds of the way to Gold").
+- Up to three hints picked from the factors with the most headroom, in plain language. For example "Book every month to move up faster", "Fewer cancellations help your tier", "Complete your KYC to unlock progress".
+- A warning when a downgrade is pending ("Ship once more before 1 March to keep Gold").
+- Never the raw score, the factor values, or the weights.
+
+---
+
+## 6. The earn formula
+
+```
+tierRate       = rate of the org's tier at booking
+paymentFactor  = 1.0 if prepaid, payAtHubMultiplier (0.8) if the shipment is pay-at-hub
+everydayRate   = min( tierRate * paymentFactor, maxEarnPct )                     // 3%
+boost          = campaign multiplier and/or bonus-points coupon multiplier (if any)
+effectiveRate  = boost ? min( everydayRate * boost, campaignMaxPct ) : everydayRate // 6%
+
+computed       = round( rewardBase * effectiveRate / 100 ) + flatCouponBonus
+pointsEarned   = min( computed, maxPointsPerShipment )                            // 5,000
+```
+
+- `maxEarnPct` (3%) is the everyday ceiling. Campaigns and bonus-points coupons are the only things that may exceed it, up to `campaignMaxPct` (6%).
+- When a campaign and a bonus-points coupon both apply, the multipliers multiply, then the result is clamped to `campaignMaxPct`.
+- `flatCouponBonus` is a fixed "+N points" from a bonus-points coupon (section 9). It is inside `maxPointsPerShipment`.
+- Points are whole numbers.
+- Snapshotted on the earn transaction: `tierAtEarn`, `earnRatePctApplied`, `paymentFactorApplied`, `rewardBaseApplied`, `campaignId`, `couponId`, `configVersionUsed`.
+
+### 6.1 Worked examples (placeholder tiers)
+
+Shipment, gross freight 10,000 plus first-mile 800, no discount, so reward base 10,800.
+
+- Blue, prepaid: 1.0%, earns 108.
+- Gold, prepaid: 2.0%, earns 216.
+- Gold, pay-at-hub: 2.0 x 0.8 = 1.6%, earns 173.
+- Platinum, prepaid, Diwali 2x campaign: 2.5 x 2 = 5.0% (under 6%), earns 540.
+- Gold, prepaid, 10% coupon and 500 points redeemed on a 14,000 gross total: discountShare = (1,400 + 500) / 14,000 = 13.57%, base = 10,800 x 0.8643 = 9,334, earns 187.
+- Platinum, prepaid, freight 6,00,000: computed 15,000, capped to 5,000.
+
+---
+
+## 7. Vesting and lifecycle
+
+```
+Booked                              -> EARN created PENDING
+Prepaid shipment delivered          -> EARN becomes AVAILABLE, expiresAt = vestedAt + tier expiry
+Pay-at-hub delivered, fully paid    -> EARN becomes AVAILABLE (whichever of the two happens last)
+Pay-at-hub collection written off   -> EARN becomes VOIDED
+Cancelled before vesting            -> EARN becomes VOIDED, redeemed points and coupon use returned
+Delivered, then returned or refunded -> points kept, no clawback
+```
+
+- "Fully paid" means `Shipment.paymentCollectionStatus` reaches the fully-collected state in `lib/wallet/collections.ts`. A part payment does not vest anything.
+- A write-off (`WRITTEN_OFF`) voids pending points for that shipment. If the write-off is later reversed and the money is collected, the points are restored as a new pending entry and vest normally.
+- Pending points are always shown with a reason: "173 points, unlock when this shipment is delivered and paid", not just "Pending".
+- Expiry is per batch, taken from the tier at vesting (section 5.2).
+- Bonus points (welcome, milestone, anniversary) are AVAILABLE straight away and use the org's current tier expiry.
+- Expiry never drives a balance negative: only unspent AVAILABLE batches expire.
+
+---
+
+## 8. Redemption
+
+### 8.1 Rules per mode (D10)
+
+| Knob | International default | Domestic default |
+|---|---|---|
+| Minimum gross total to redeem | 2,000 | 300 |
+| Maximum share of the shipment payable by points | 20% | 20% |
+| Minimum points per redemption | 50 | 50 |
+
+```
+afterCoupon     = grossTotal - couponDiscount
+pointsCap       = floor( capPct[mode] * afterCoupon )
+marginRoom      = section 10 guard, minus couponDiscount
+maxRedeemable   = min( availablePoints, pointsCap, marginRoom )   // only if grossTotal >= minTotal[mode]
+```
+
+### 8.2 Validate at confirm, never trust the review step
+
+Applying points on the review step is only an intent. At the final confirm, inside the booking transaction, the server recomputes the gross total from the current shipment, re-checks the mode floor, the cap, the margin guard, coupon validity, and the available balance, then deducts with an atomic balance check (the same race-safe pattern as the wallet debit). Two concurrent bookings cannot spend the same points: the first commit wins and the second fails the check and returns a clear message. If the total changed, `pointsEarned` is recomputed too.
+
+### 8.3 Money side
+
+- Prepaid: the wallet is debited the net payable, not the gross total.
+- Pay-at-hub: the amount ops collect becomes the net payable. This uses the existing collections flow; the expected amount on the shipment is net payable. No new `payableAtHubAmount` field.
+
+### 8.4 FIFO and allocations
+
+A redemption consumes AVAILABLE batches with the soonest `expiresAt` first. Each consumption is written to `RewardRedemptionAllocation (redeemTxnId, batchTxnId, points)`, so the system always knows which batches a redemption used.
+
+### 8.5 Refund on cancel
+
+When a shipment with redeemed points is cancelled, each allocation is given back to its original batch. If that batch has expired or will expire within 30 days, its expiry is extended to 30 days from the refund (`refundMinValidityDays`). The customer never loses points because a shipment was cancelled.
+
+---
+
+## 9. Coupons
+
+### 9.1 Types (D13)
+
+| Type | Effect | Example |
+|---|---|---|
+| `PERCENT_OFF` | Percent off the pre-tax price, with a rupee maximum. Lowers taxable value. | 10% off, up to 500 rupees |
+| `BONUS_POINTS` | Either a multiplier on the earn rate or a flat "+N points" on this shipment. Costs nothing at booking. Points vest with the shipment. | 2x points, or +300 points |
+
+Flat rupee off and free pickup are left out of v2. The model keeps a `type` enum so they can be added later without migrating data.
+
+### 9.2 Distribution (D13)
+
+| Kind | How the customer gets it |
 |---|---|
-| 10 | 200 points |
-| 20 | 300 points |
-| 50 | 750 points |
-| 100 | 1,500 points |
-| 250 | 4,000 points |
+| Public code | Types a shared code such as `DIWALI10` on the review step. |
+| Org-specific code | An admin assigns a coupon to one or more orgs. It appears in their Rewards tab under "Your offers" and as a one-tap chip on the review step, so they don't have to type it. |
+| Auto-applied offer | No code. If an org is eligible, the review step shows the offer already applied, with an option to remove it. Example: first domestic booking 10% off. When several are eligible, the one that saves the most money is applied. |
 
-- Milestones are keyed off delivered shipment count, not booked count, so they cannot be farmed by booking and cancelling.
-- Awarded as AVAILABLE immediately when the qualifying shipment reaches delivered.
-- Each milestone is awarded once per org, enforced by a `RewardMilestoneAward` uniqueness guard.
-- Milestone points follow the same 12 month expiry rule as everything else.
-- Milestones are fully editable in the admin panel (thresholds and bonus values).
+### 9.3 Eligibility rules (all optional, all combined with AND)
 
----
+- Valid from and to (IST).
+- Audience: all orgs, standard only, BA only, specific org ids, specific tiers, new orgs (no delivered shipment yet).
+- Mode: international, domestic, or both.
+- Destination country list (international) or zone (domestic).
+- Minimum gross total.
+- First booking only (no delivered or in-flight shipment).
+- Usage limits: total redemptions across all orgs, and per-org redemptions.
 
-## 8. Campaigns, banners, and surprises
+### 9.4 Integrity
 
-Campaigns let the admin team run time boxed offers without touching code.
-
-A campaign has:
-
-- Name (for example "Diwali Double Points").
-- Applies to: normal orgs, BA orgs, both, or prepaid orgs only (a prepaid-only campaign is one of the prepaid conversion baits, section 16).
-- Multiplier (for example 2.0 for double points), bounded by the campaign ceiling `campaignMaxPct` (default 6%).
-- Start and end date and time.
-- Per-org shipment usage cap: the maximum number of shipments an org may earn the boosted rate on during this campaign. For example a Diwali offer good for at most 10 shipments per org, an Independence Day offer good for at most 3. Configurable per campaign, blank means unlimited within the window.
-- Banner text and a banner on or off toggle.
-
-While a campaign is active and applies to the org, the earn rate is multiplied and clamped to the campaign ceiling (section 4.4), and a banner shows on the client wallet and booking flow with the admin authored copy. Usage against the per-org cap is counted by the number of the org's shipments that earned at the campaign rate during the window (tracked via the `campaignId` on each earn transaction). Once an org hits the cap, further shipments in the window earn at the normal rate and the banner updates to say the offer has been fully used. Multiple campaigns should not overlap for the same audience. If they do, the engine uses the highest multiplier and logs a Sentry breadcrumb.
-
-Anniversary bonus is a standing surprise, not a campaign. On the yearly anniversary of an org's signup date, a bonus (default 300 points, configurable, on by default) is granted automatically. It is idempotent per org per year via a `RewardAnniversaryAward` guard.
-
-Welcome bonus is a one time gift granted when a new org's first shipment is delivered, not when they complete their profile. Profile completion can be gamed, but a first delivered shipment means they have become a real, paying customer. Default 100 points, configurable, on by default. Granted as AVAILABLE, idempotent per org (granted at most once). The celebration copy reads like: "Welcome to Arena Rewards. You earned 100 rupees."
-
-Both the welcome bonus and the anniversary bonus are additionally deduped by real-world identity, not just per org. The identity is matched on a keyed hash of the PAN or Aadhaar, never the raw number. See section 10 for the hashing approach and section 17 for how this stops spinning up many orgs under the same identity to farm these free bonuses.
+- Coupon validity is re-checked at confirm, inside the booking transaction, like points.
+- The total-use limit is enforced with an atomic counter on `Coupon.redemptionCount` (conditional update `where redemptionCount < maxRedemptions`). The per-org limit is enforced by counting the org's non-cancelled `CouponRedemption` rows in the same transaction.
+- `CouponRedemption` is unique on `(couponId, shipmentId)`.
+- On cancel, the redemption is marked `RELEASED`, the counters go back down, and the customer can use the coupon again if it is still valid.
+- Codes are case-insensitive, stored uppercase, A to Z and 0 to 9 only, 4 to 20 characters.
+- Wrong-code attempts are rate limited per org (10 per hour) to stop guessing codes.
 
 ---
 
-## 9. Nudges and emails
+## 10. Stacking order and the margin guard
 
-We reuse the existing Resend email setup (`lib/email/shipment`).
+### 10.1 Order (D14)
 
-- Points vested: when pending points become available on delivery.
-- Milestone unlocked: a celebration email when a milestone is crossed.
-- Expiring soon: a warning roughly 30 days before a batch of points expires, showing the rupee value at risk.
-- Campaign announcement: optional, when the admin launches a campaign.
-- Welcome bonus: when a new org completes its profile and the welcome points land.
+```
+1. grossTotal                         from the current shipment
+2. couponDiscount   = coupon rule     (one coupon per shipment)
+3. pointsRedeemed   = section 8 cap on (grossTotal - couponDiscount)
+4. margin guard     trims 3, then 2, if together they exceed the guard
+5. netPayable       = grossTotal - couponDiscount - pointsRedeemed
+6. pointsEarned     = section 6, on the reward base reduced by the discount share
+```
 
-In addition to email, the same events raise in app notifications (a bell or toast inside the app) so customers who live in the product still see them: points unlocked, milestone hit, welcome and anniversary bonuses, and points expiring soon.
+### 10.2 Margin guard (D15)
 
-Every email and notification uses plain, warm copy and no em dashes.
+```
+preTaxPrice      = pre-tax price from chargesSnapshot (after markup)
+vendorCost       = preTaxPrice / (1 + markupPercentApplied / 100)
+markupEarned     = preTaxPrice - vendorCost
+maxDiscount      = floor( maxDiscountShareOfMarkup * markupEarned )        // default 0.5
+couponDiscount + pointsRedeemed (pre-tax value) <= maxDiscount
+```
 
----
-
-## 10. Data model
-
-New Prisma models, deliberately parallel to the existing `Wallet` and `WalletTransaction` ledger.
-
-### RewardAccount (one per Org)
-
-- `orgId` unique
-- `availablePoints`
-- `pendingPoints`
-- `lifetimeEarned`
-- `lifetimeRedeemed`
-
-### RewardTransaction (the ledger)
-
-- `type`: `EARN`, `MILESTONE_BONUS`, `ANNIVERSARY_BONUS`, `WELCOME_BONUS`, `CONVERSION_BONUS`, `REDEEM`, `EXPIRE`, `VOID`, `ADJUSTMENT`
-- `status`: `PENDING`, `AVAILABLE`, `REDEEMED`, `EXPIRED`, `VOIDED`
-- `points` (positive value, direction implied by type)
-- `balanceAfter`
-- `earnRatePctApplied` (snapshot, null for non earn types)
-- `rewardBaseApplied` (snapshot, null for non earn types)
-- `configVersionUsed` (the `RewardConfig.version` in effect when this transaction was computed)
-- `campaignId` (nullable)
-- `shipmentId` (nullable)
-- `expiresAt` (nullable, set when a batch becomes available)
-- `notes`
-
-Per batch `expiresAt` enables FIFO, soonest expiry first consumption.
-
-Storing `configVersionUsed` on every transaction means that when a customer or an admin asks "why did I get 162 points", you can point to the exact config version that generated them, alongside the rate and base already snapshotted. This is the audit trail for the numbers.
-
-### Config tables (admin driven)
-
-- `RewardConfig`: the config record holding all knobs (section 12): `id`, `version` (an integer bumped on every publish), `updatedAt`, plus the curve knobs, `prepaidMultiplier`, `maxEarnPct`, `campaignMaxPct`, `maxPointsPerShipment`, `baRatePct`, redemption cap and floor, expiry months, point value, welcome and anniversary bonuses and toggles, first-mile inclusion, `deferredGraceShipments`, and `prepaidConversionBonus`. The live config is the highest version. Older versions are retained (not overwritten) so that `configVersionUsed` on past transactions always resolves to the exact ruleset that produced them.
-- `RewardMilestone`: threshold plus bonus rows.
-- `RewardCampaign`: name, appliesTo (normal, BA, both, or prepaid-only), multiplier, start, end, `maxShipmentsPerOrg` (per-org usage cap, blank means unlimited), banner text, banner enabled.
-- `RewardCampaignUsage` or equivalent: derived from earn transactions carrying the `campaignId`, used to enforce the per-org shipment cap.
-- `RewardMilestoneAward`: unique on (orgId, milestoneId).
-- `RewardAnniversaryAward`: unique on (orgId, year).
-- `RewardWelcomeAward`: unique on (orgId), and also checked against the org's `panHash` or `aadhaarHash` so the same identity cannot claim it twice across orgs.
-- `RewardChargeRule`: optional keyword to category rules for the freight classifier.
-- `RewardConfigAudit`: append only log of config changes, manual adjustments, and campaign actions (actor, timestamp, action, before, after).
-
-### Shipment additions
-
-- `rewardBaseAmount` (snapshot of freight plus first-mile used for earning)
-- `pointsEarned`
-- `pointsRedeemed`
-- `pointsRedeemedValue`
-- `payableAtHubAmount` (for deferred-payment orgs, the reduced amount ops collect after redemption)
-
-### Org additions
-
-- `panHash` (a keyed hash of the PAN, used only for bonus dedupe, indexed)
-- `aadhaarHash` (a keyed hash of the Aadhaar, used only for bonus dedupe, indexed)
-- `paymentMode` or reuse of `skipPayment`, to track deferred versus prepaid and drive the prepaid conversion nudges (section 17)
-
-We never store the raw PAN or Aadhaar for rewards. These are highly sensitive identifiers and holding them in plain text is both a security risk and a compliance headache. The reward system never needs the original value, it only needs to know whether two signups are the same identity, which a hash answers perfectly.
-
-How the hashing works:
-
-- When someone types their PAN (for example `ABCDE1234F`) or Aadhaar in the profile, we normalize it first (uppercase and trim the PAN, strip spaces and non digits from the Aadhaar) and validate its format. Normalization matters, because `abcde1234f` and `ABCDE1234F` must produce the same hash or the dedupe silently fails.
-- We compute `HMAC-SHA256(normalizedValue, secret)` where `secret` is a server-side pepper stored in the environment (`REWARDS_IDENTITY_HMAC_SECRET`), and store only that hash.
-- Why HMAC with a secret and not plain SHA256: a PAN has a fixed `AAAAA9999A` shape and an Aadhaar is 12 digits, so the space of possible values is small enough to brute force. Plain SHA256 could be reversed by hashing every candidate offline. The secret pepper makes that impossible without also stealing the environment secret, so a database leak alone reveals nothing.
-- The pepper is a long lived secret, like an encryption key. It must not be rotated casually, because changing it invalidates every stored hash. If it ever must rotate, version it and rehash on next login.
-- Dedupe check: when a bonus would be granted, we look up whether any org sharing this `panHash` or `aadhaarHash` has already claimed that bonus. This does not forbid a person from having multiple orgs, it only stops the same identity from claiming a one time bonus more than once.
-
-If compliance ever requires the raw PAN or Aadhaar on file, that is a separate concern from rewards and must use the existing encrypted at rest pattern in this repo (`VendorKey.encryptedPayload` plus `iv`), never a plain column. The scanned KYC document remains the supporting evidence.
-
-Note on Next constraints: reward enums and shared types must live in plain modules, not in files marked "use server", because this repo (Next 16.2.6) does not allow type exports from server action files.
+- Default `maxDiscountShareOfMarkup = 0.5`: at most half of what Arena earns on a shipment can be given away. With 23% standard markup that is about 9% of the pre-tax price; with 13% BA markup about 6%.
+- Points are trimmed first, then the coupon, so the customer keeps the coupon they chose.
+- When anything is trimmed, the review step says so plainly: "We applied 412 of your points on this shipment. The rest stay in your balance."
+- Bonus-points coupons are not counted against the guard at booking, because they cost nothing until redeemed later, when the guard applies again.
 
 ---
 
-## 11. Where it hooks into the code
+## 11. GST and invoices (D1)
 
-- Accrual: inside the existing atomic booking transaction in `actions/book/createShipment.action.ts`, right after the status flips to `BOOKED`. Compute `rewardBaseAmount`, create the `EARN` transaction as `PENDING`, and apply any requested redemption (reduce the wallet debit and write a `REDEEM` transaction). All in the same transaction, so points can never desync from a booking.
-- Vesting, welcome bonus, and milestones: on the status transition that sets `DELIVERED` (the same seam that fires shipment status emails). Flip the shipment's pending `EARN` to `AVAILABLE`, set `expiresAt`, grant the welcome bonus if this is the org's first delivered shipment and it has not been granted, then check and grant any newly reached milestones.
-- Cancellation: on the transition to `CANCELLED`. Void the pending `EARN`, and refund any points that were redeemed on that shipment.
-- Crons (pattern already exists in `app/api/cron`): a daily expiry job (mark aged available batches `EXPIRED`, debit the balance), a daily anniversary job (grant yearly bonuses), and an expiring soon nudge job (can share a run with expiry).
+Today `ShipmentInvoice.total` always equals the amount debited from the wallet, prices are tax-inclusive, and taxable value is worked out backwards from the total (`lib/invoices/tax/money.ts`). v2 changes that invariant:
 
----
-
-## 12. Admin panel
-
-Lives under the arena dashboard at `app/(arena)/arena-dashboard/rewards`. The admin team runs the whole program from here without ever touching the codebase.
-
-Design rule: every number in this system is a stored config value, not a constant in code. The percentages, the tier boundaries, the floor, the decay end, the BA rate, the redemption cap and floor, the expiry window, the point value, the milestone thresholds and bonuses, the welcome and anniversary bonuses and their toggles, the campaign multipliers and dates, and the classifier keywords are all edited from the admin panel. These values get tuned over time by trial and error, so changing any of them must never require a deploy. Code reads the current config at runtime and snapshots what it used onto each transaction.
-
-- Program config editor: curve knobs (`tier1Pct`, `tier1End`, `tier2Pct`, `tier2End`, `floorPct`, `decayEndAt`), `prepaidMultiplier`, the ceilings `maxEarnPct` and `campaignMaxPct`, `maxPointsPerShipment`, `baRatePct`, redemption cap percent, minimum redeem value, expiry months, point value, welcome bonus points and toggle, anniversary bonus points and toggle, whether first-mile is included in the reward base, `deferredGraceShipments`, and `prepaidConversionBonus`. Publishing any change bumps `RewardConfig.version` and retains the previous version.
-- Campaign editor includes the per-org shipment usage cap (`maxShipmentsPerOrg`) and the prepaid-only audience option.
-- Milestones: create, edit, remove thresholds and bonus values.
-- Campaigns: create and schedule offers with multiplier, audience, dates, and banner copy.
-- Charge classifier rules: view and edit the keyword to category mapping used to isolate freight.
-- Manual adjustment per org: grant or deduct points with a mandatory note, writing an `ADJUSTMENT` transaction. For goodwill and corrections.
-- Per org rewards panel: shown on the existing client detail page, with balance, full ledger, and the adjust action.
-- Liability dashboard: outstanding points as a rupee figure, points issued versus redeemed, redemption rate, expiring soon totals, and top earners.
-- Reward Simulator: a sandbox that lets the admin try a config before it goes live. The admin edits a draft of the config (tier percentages, milestone values, expiry, redemption cap, campaigns) and the simulator shows the impact without touching real users or real balances. This turns tuning from guesswork into something you can see first. See section 12.1.
-
-### 12.1 Reward Simulator
-
-The simulator answers "if I change this, is it a good idea". It never writes to any real account.
-
-- Draft config: the admin adjusts a draft copy of every knob. Nothing is applied until they explicitly publish.
-- Scenario preview: for a set of sample shipments (a manual freight and shipment number, or a pick from real recent shipments replayed read only), it shows points earned per shipment, the curve across shipment numbers 1 through 50, milestone hits, and redemption limits under the draft.
-- Liability projection: an estimate of how the draft changes points issued and outstanding liability, computed by replaying a window of recent real shipments through the draft config in memory. Read only, no writes.
-- Side by side: current config versus draft, so the delta is obvious before publishing.
-- Publish: applies the draft to the live config in one action, recorded in the config change audit log (who, when, before, after). Past transactions are untouched because every transaction already snapshots what it used.
-
-### 12.2 Config change safety
-
-Config values are tuned by trial and error, so the panel must make a ruinous change hard to commit, whether by fat finger or a compromised admin session.
-
-- Hard bounds in code: every knob has a min and max the panel cannot exceed. Earn percentages are bounded (for example 0 to 10 percent), the redemption floor cannot be zero, the cap stays within a sane range, expiry stays within a range, and so on. These bounds live in code as the last line of defense and are not themselves admin editable.
-- Confirm on publish: publishing a change requires an explicit confirm step that shows the before and after.
-- Transaction PIN: publishing any config change, running a manual point adjustment, or launching a campaign requires entering a PIN, like an ATM PIN. The PIN is validated on the server against a value stored in the environment (`REWARDS_ADMIN_PIN`). If it does not match, nothing is written. This is an interim guard until role based access control lands in the admin panel, at which point RBAC becomes the primary protection and the PIN can remain as a second factor for the most sensitive actions.
-- Audit log: every config change, manual adjustment, and campaign action is written to an audit log with the actor, timestamp, and the before and after values.
+- The invoice shows the gross line items, then a **Discount** line for the coupon and a **Discount (reward points)** line for points, then the taxable value, then GST on the taxable value.
+- New invariant: `ShipmentInvoice.total == netPayable`. For prepaid that is still the wallet debit. For pay-at-hub it is the expected collection.
+- Discounts reduce taxable value pro rata across taxable lines. Lines already zero-rated (export) stay zero-rated and the discount still reduces their value.
+- Coupon and points discounts are known before supply and printed on the invoice, which is why they can lower the taxable value. This is the reading that needs CA sign-off (section 21).
+- Points **earned** are shown as an informational line below the totals ("You earn 187 points on this shipment, unlocking on delivery"). They are not money on the invoice.
+- Cancelling a shipment that already has an issued invoice keeps using the existing credit note path (`TaxDocType.CREDIT_NOTE`), for the net amount.
+- Manual invoices are untouched (D17).
 
 ---
 
-## 13. Client experience
+## 12. Bonuses and campaigns
 
-Everything money related lives on one page, the Wallet page, with two tabs: `Wallet` and `Rewards`.
+### 12.1 Welcome bonus
 
-### Rewards tab
+100 points (config) when an org's first shipment is delivered (and paid, for pay-at-hub). AVAILABLE at once. Once per org and once per identity (section 13). No rate boost on top (D2).
 
-- A large hero showing available points as a rupee value.
-- Pending points as a separate, smaller number, with a short line explaining they unlock on delivery.
-- Expiring soon callout when applicable, showing the rupee value and date.
-- Progress bar to the next milestone, for example "3 more shipments to unlock 750 points". This counts delivered shipments, the same basis milestones are awarded on, so the bar and the actual milestone never disagree. If it counted booked shipments a customer could read "19" while only 15 have delivered, and feel cheated when the milestone does not fire.
-- Active campaign banner with the admin authored copy.
-- Activity ledger in plain language (earned, unlocked, redeemed, expired, bonus). Each row that relates to a shipment shows the shipment number as a clickable link, for example "+216, shipment ARN-240128", so a customer can instantly see which shipment gave them those points. This answers the most common question people ask about their ledger.
-- A "How rewards work" link that opens the explainer dialog.
+### 12.2 Milestones
 
-### Explainer dialog
+| Delivered shipments (lifetime) | Bonus |
+|---|---|
+| 10 | 200 |
+| 25 | 400 |
+| 50 | 750 |
+| 100 | 1,500 |
+| 250 | 4,000 |
 
-A simple, friendly dialog that explains the program in a few short lines: one point is one rupee, you earn on every shipment, points unlock when your shipment is delivered, you can use them on shipments over 2,000 rupees, and they last 12 months. It auto shows once for a first time user, and is available any time from the link. No em dashes in the copy.
+- Counted on delivered, platform-booked shipments, the same basis as the progress bar, so the bar and the award never disagree.
+- Awarded once per org (`RewardMilestoneAward` unique on `orgId, milestoneId`).
 
-### Booking flow
+### 12.3 Anniversary bonus
 
-- Review step: a control to apply available points to this booking, shown only when the shipment qualifies (2,000 rupees or more). Applying points fires a subtle confetti burst on the redeem button.
-- Booking confirmation: a message showing the points just earned (pending). On a new org's very first booking, a one time confetti burst welcomes them to the program.
+300 points (config) on the yearly anniversary of the org's **first delivered shipment**, if the org had at least one delivered shipment in the past 12 months. Idempotent per org per year, deduped by identity. Using first delivery rather than signup stops orgs that never shipped from collecting it.
 
-### Dashboard widget
+### 12.4 Wallet top-up bonus (D16)
 
-A compact card showing the points balance and progress to the next milestone, always visible.
-
-### Invoices and documents
-
-The shipment invoice and booking confirmation show a points line: points earned on this shipment, and points redeemed with their rupee value. This reinforces the reward value every time the customer looks at a document.
-
-### Confetti moments
-
-Using the Magic UI confetti component (canvas-confetti under the hood, copy paste friendly like the shadcn components already in use). Kept subtle everywhere: low particle count, a single short burst, never looping.
-
-1. Applying points on the booking review step.
-2. A milestone unlocking (in the wallet, with a toast).
-3. The welcome bonus landing on the org's first delivered shipment, their first real reward.
-4. The yearly anniversary bonus landing.
-
----
-
-## 14. Guardrails
-
-- Every earn, redeem, milestone, and anniversary computation snapshots the applied rate, base, and `configVersionUsed`, so config changes never rewrite history and any past figure can be traced to the exact ruleset that produced it.
-- A single shipment can never earn more than `maxPointsPerShipment`, so one very large shipment cannot mint an outsized amount of points.
-- Progress bars and milestone awards both count delivered shipments, so what a customer sees and what actually fires can never disagree.
-- Milestone and anniversary grants are idempotent through uniqueness guards.
-- Redemption is validated on the server against the cap, the floor, and the available balance. The client never decides the number.
-- All accrual and redemption run inside the booking database transaction. Points and money commit together or not at all.
-- Expiry and FIFO consumption are deterministic and idempotent.
-- Sentry instrumentation on every new server action, matching the rest of the codebase.
-- UI follows the house style: shadcn first, no gradients, colour used only as a functional cue, and the celebratory moments earn a restrained accent rather than noise.
-- Follow the Next 16.2.6 conventions in `node_modules/next/dist/docs` before writing any route or action, and keep shared types out of "use server" files.
-
----
-
-## 15. Default configuration values
+Replaces v1's prepaid conversion bonus.
 
 | Knob | Default |
 |---|---|
-| Point value | 1 point = 1 rupee |
-| tier1Pct / tier1End | 2.0% deferred / up to shipment 5 |
-| tier2Pct / tier2End | 1.6% deferred / up to shipment 15 |
-| floorPct | 0.8% deferred |
-| decayEndAt | shipment 35 |
-| prepaidMultiplier | 1.25x (prepaid curve becomes 2.5 / 2.0 / 1.0) |
-| maxEarnPct (everyday ceiling) | 3.0% |
-| campaignMaxPct (campaign ceiling) | 6.0% |
-| maxPointsPerShipment | 5,000 points (blank means no cap) |
-| baRatePct | 0.5% |
-| Reward base | marked-up freight plus first-mile pickup, excluding fuel, GST, other |
-| Earn minimum | none |
-| Vesting | pending at booking, available at delivery, void on cancel |
-| Expiry | 12 months after points become available |
-| Redemption floor | shipment total at least 2,000 rupees |
-| Redemption cap | at most 20% of shipment total |
-| Milestones | 10:200, 20:300, 50:750, 100:1,500, 250:4,000 |
-| Welcome bonus | 100 points on first delivered shipment, on by default, deduped by PAN/Aadhaar hash |
-| Anniversary bonus | 300 points per year, on by default, deduped by PAN/Aadhaar hash |
-| Campaigns | admin created, time boxed, multiplier based, per-org shipment usage cap |
-| Deferred grace shipments | 3 shipments before prepaid nudging starts |
-| Prepaid conversion bonus | 300 points on first wallet top up of more than ₹1,000, deduped by PAN/Aadhaar hash |
-| Identity hashing | HMAC-SHA256 with env pepper `REWARDS_IDENTITY_HMAC_SECRET`, raw PAN/Aadhaar never stored |
-| Config safety | hard bounds in code, confirm on publish, transaction PIN, audit log |
+| Slabs | top up 10,000 or more: 1%; 25,000 or more: 1.5%; 50,000 or more: 2% |
+| Maximum bonus per top-up | 1,500 points |
+| Maximum bonus per org per calendar month | 3,000 points |
 
-Every value in this table is stored config, editable from the admin panel with no deploy. The hard bounds in code are the exception: they are the safety rails the panel cannot exceed.
+- Applies to Razorpay top-ups and to admin manual credits flagged as a customer payment (NEFT, cheque). Not to admin corrections.
+- The bonus is created **PENDING** and unlocks once the org has spent at least the topped-up amount on shipments booked after the top-up. This stops "top up, take the bonus, ask for the money back".
+- If an admin debits or refunds the top-up, the pending bonus is voided.
+- Given as points, never as wallet cash, so it stays out of the wallet balance and is accounted as a discount when used.
+
+### 12.5 Campaigns
+
+Time-boxed earn multipliers with a banner, as in v1:
+
+- Name, audience (all, standard, BA, prepaid only, tier list), multiplier, start and end, per-org shipment cap (`maxShipmentsPerOrg`, blank means unlimited), banner text and toggle.
+- Bounded by `campaignMaxPct`. Overlapping campaigns for the same audience: the highest multiplier wins and a Sentry breadcrumb is logged.
 
 ---
 
-## 16. Deferred payment and prepaid conversion
+## 13. Identity dedupe
 
-Every new signup starts as a deferred-payment org (pay at hub), so there is zero friction to their first bookings and they start earning and falling in love with the program right away. These are the customers we most want to make loyal. Over time we want to graduate them to prepaid (wallet top up), because prepaid means cash in hand, less collection risk, instant redemption, and a stickier customer with money parked with us.
+One-time bonuses (welcome, anniversary) and the top-up bonus monthly cap are checked against identity, not just the org, so one person or company cannot farm them by opening several orgs.
 
-The strategy is a graduation, not a wall. We never block a deferred customer, we make prepaid clearly more rewarding.
+- Identity keys: PAN, GSTIN-derived PAN (characters 3 to 12 of a GSTIN are the PAN), and Aadhaar for individuals.
+- KYC already stores `panNumber` and `aadhaarEncrypted` on `Org` and `Client` (see `lib/kyc/aadhaarVault.ts`). Rewards does not store another copy. It stores only `Org.identityHashes`: `HMAC-SHA256(normalised value, REWARDS_IDENTITY_HMAC_SECRET)` for each key, recomputed whenever KYC ID numbers change.
+- Normalise before hashing: uppercase and trim PAN, digits only for Aadhaar.
+- HMAC with a pepper, not plain SHA-256, because PAN and Aadhaar are small enough to brute force.
+- **An org with no identity hash cannot receive a one-time bonus.** The bonus waits as "Complete your KYC to claim your 100 points" and is granted once KYC numbers arrive.
+- This never stops a person from owning several orgs. It only stops the same identity claiming a one-time bonus twice.
 
-### The graduation model
+---
 
-- Grace phase (first `deferredGraceShipments` shipments, default 3): full deferred experience, no nudging. Let them enjoy the platform and accumulate points. Seed the idea gently, for example a small line that prepaid customers earn more.
-- Nudge phase (after the grace phase): show escalating but friendly nudges to switch to prepaid, each framed around earning more points and a smoother flow.
+## 14. Notifications and emails
 
-### The bait (all admin configurable)
+Use the existing systems: `lib/notifications/emit` for the in-app inbox, `lib/email` (Resend) for email.
 
-The chosen incentives to make prepaid the obvious choice:
+| Event | In-app | Email | To |
+|---|---|---|---|
+| Points unlocked (delivery or payment) | Yes | No (batched into a weekly summary) | Org |
+| Points redeemed by a member | Yes | No | Org admins |
+| Milestone reached | Yes | Yes | Org |
+| Tier up | Yes | Yes | Org |
+| Tier down pending (warning) | Yes | Yes | Org |
+| Welcome, anniversary, top-up bonus | Yes | Yes | Org |
+| Points expiring in 30 days | Yes | Yes | Org |
+| New org-specific coupon | Yes | Optional per coupon | Org |
+| Campaign launch | Optional | Optional | Audience |
 
-1. Higher earn rate for prepaid, built into the curve: prepaid orgs earn `prepaidMultiplier` times the standard rate (default 1.25x, so 2.5% versus 2.0% at the top). This is the recurring reason to go and stay prepaid, and it is the core of the earn model (section 4.2). A deferred org sees "you are earning 2.0%, go prepaid to earn 2.5%" from their very first shipment.
-2. Conversion bonus: a one time bonus (default 300 points) the moment they make their first wallet top up of more than 1,000 rupees. Deduped on the PAN or Aadhaar hash so it cannot be farmed across fake orgs.
-3. Prepaid-only campaigns: some festival or surprise campaigns are exclusive to prepaid orgs (the `appliesTo` prepaid-only option in section 8), so deferred customers see what they are missing.
+BA client emails are never used for rewards. Rewards talk only to the org.
 
-### Where the nudges appear
+---
 
-- Booking flow, after the grace phase: a card that says switching to prepaid earns 25% more points plus a one time bonus.
-- Wallet page: a prepaid upgrade banner with the current bonus offer.
-- A targeted email and an in app notification after the grace phase.
+## 15. Data model
 
-### Once prepaid, stay prepaid
+New Prisma models, parallel to `Wallet` and `WalletTransaction`. Schema changes are additive and go out with `db push` (no migrations directory in this repo).
 
-Prepaid is a one way door by default. The whole point is to get payment in advance and remove the collection overhead and credit risk, so once an org converts we keep them prepaid. There is no self-serve switch back to deferred. If an org asks repeatedly and ops decide to grant it, ops can move them back to deferred, and they return to the standard (lower) reward rates at the same time. Deferred is never removed by force from a new org, we only ever make prepaid clearly more rewarding, but the direction we push is always toward prepaid: no credit, no headache.
+### Ledger
 
-## 17. Anti-abuse and security
+- `RewardAccount`: `orgId` unique, `availablePoints`, `pendingPoints`, `lifetimeEarned`, `lifetimeRedeemed`, `currentTier`, `tierSince`, `tierPinnedUntil`, `downgradeStrikes`. Balances are a cache; the ledger is the truth.
+- `RewardTransaction`:
+  - `type`: `EARN`, `WELCOME_BONUS`, `MILESTONE_BONUS`, `ANNIVERSARY_BONUS`, `TOPUP_BONUS`, `COUPON_BONUS`, `REDEEM`, `REDEEM_REFUND`, `EXPIRE`, `VOID`, `ADJUSTMENT_CREDIT`, `ADJUSTMENT_DEBIT`
+  - `status`: `PENDING`, `AVAILABLE`, `CONSUMED`, `EXPIRED`, `VOIDED`
+  - `points` (always positive), `remainingPoints` (for batches), `balanceAfter`
+  - snapshots: `tierAtEarn`, `earnRatePctApplied`, `paymentFactorApplied`, `rewardBaseApplied`, `configVersionUsed`
+  - links: `shipmentId`, `campaignId`, `couponId`, `walletTransactionId` (top-up bonus)
+  - `vestedAt`, `expiresAt`, `createdByUserId`, `createdByName`, `notes`
+- `RewardRedemptionAllocation`: `redeemTxnId`, `batchTxnId`, `points`.
 
-This is a money system, so the abuse surface is treated as a first class concern. The vectors and their mitigations:
+### Score and tiers
 
-- Book to farm, then cancel: points vest only on delivery and are voided on cancel, so cancelling never leaves usable points.
-- Edit the shipment after applying points: the server revalidates the minimum shipment value, the cap, and the available balance at confirm from the current shipment, never trusting the earlier quote (section 6.1). Points earned are also recomputed from the current freight base.
-- Double spend across concurrent bookings: points move only at final confirm, inside the booking transaction, with an atomic balance check. The first commit wins, the second fails (section 6.2b).
-- Farm free bonuses with many fake orgs: the welcome, anniversary, and prepaid conversion bonuses are deduped on a keyed hash of the PAN or Aadhaar (never the raw number), and the welcome bonus also requires a real delivered shipment, so many orgs under one identity get each bonus once (section 8, section 10, section 16). The identifiers are stored only as HMAC-SHA256 hashes with a server-side pepper, so even a database leak does not expose them and they cannot be brute forced.
-- Non payment by deferred orgs: a deferred shipment only flies after payment is collected at the hub, and unpaid shipments are cancelled, which voids their pending points. So points can only ever be spent against shipments that were actually paid for (section 6.2).
-- Delivered then returned: points are kept, not clawed back, which avoids negative balances and reversing spent points (section 5).
-- Expiry never drives a negative balance: only unspent available batches expire, spent points are already redeemed and out of scope, and FIFO consumes soonest expiry first.
-- Ruinous or malicious config change: hard bounds in code the panel cannot exceed, a confirm step, a transaction PIN validated against the environment, and an audit log (section 12.2). Role based access control will layer on top later.
-- History integrity: every earn, redeem, milestone, and bonus snapshots the rate and base it used, so config changes and campaigns never rewrite past transactions.
-- Instrumentation: Sentry on every new server action, and unusual patterns (large redemptions, repeated cancellations, classifier fallbacks) leave breadcrumbs for review.
+- `LoyaltyScoreSnapshot`: `orgId`, `periodMonth`, `score`, `factors` (JSON of value, weight, contribution per factor), `tier`, `configVersionUsed`. Unique on `(orgId, periodMonth)`.
+- `RewardTierPin`: `orgId`, `tier`, `reason`, `expiresAt`, actor.
 
-## 18. Build phases
+### Coupons
 
-Each phase is independently shippable.
+- `Coupon`: `code` (nullable for auto-applied), `kind` (`PUBLIC`, `ASSIGNED`, `AUTO`), `type` (`PERCENT_OFF`, `BONUS_POINTS`), `percentOff`, `maxDiscountRupees`, `bonusMultiplier`, `bonusFlatPoints`, eligibility JSON (section 9.3), `validFrom`, `validTo`, `maxRedemptions`, `maxPerOrg`, `redemptionCount`, `isActive`, actor fields.
+- `CouponAssignment`: `couponId`, `orgId` (for `ASSIGNED`).
+- `CouponRedemption`: `couponId`, `orgId`, `shipmentId`, `discountAmount`, `status` (`APPLIED`, `RELEASED`), unique on `(couponId, shipmentId)`.
 
-0. Schema and migration for the ledger and versioned config tables, the `panHash` and `aadhaarHash` identity fields with the HMAC helper and env pepper, and the audit log, plus seed of the default config above.
-1. Earn engine, the charge classifier and freight base snapshot, the accrual hook in booking, vesting on delivery and cancel, and the expiry cron.
-2. Redemption in the booking wizard, with server side revalidation at confirm, the atomic no double spend check, and both the wallet debit path and the deferred pay-at-hub path.
-3. Milestones, welcome bonus (with PAN and Aadhaar dedupe), anniversary bonus, and campaigns, with their crons and idempotency guards.
-4. Admin panel under the arena dashboard: every value editable with no constants in code, the config safety layer (hard bounds, confirm, transaction PIN, audit log), and the Reward Simulator.
-5. Client rewards tab, explainer dialog, dashboard widget, invoice points line, celebration emails, in app notifications, banners, and confetti.
-6. Prepaid conversion nudges and the bait mechanics (section 16).
+### Config
+
+- `RewardConfig`: versioned, every knob in section 20, retained on every publish. `version` is bumped on publish; the live config is the highest published version.
+- `RewardTier`, `RewardScoreFactor`, `RewardMilestone`, `RewardCampaign`, `RewardChargeRule`: rows tied to a config version.
+- Award guards: `RewardMilestoneAward (orgId, milestoneId)`, `RewardAnniversaryAward (orgId, year)`, `RewardWelcomeAward (orgId)` plus identity lookup.
+- `RewardAudit`: append-only log of config publishes, tier pins, manual adjustments, coupon and campaign actions (actor, time, action, before, after).
+
+### Additions to existing models
+
+- `Shipment`: `rewardBaseAmount`, `pointsEarned`, `pointsRedeemed`, `couponId`, `couponDiscount`, `netPayable`.
+- `ShipmentInvoice`: `discountAmount`, `pointsDiscountAmount`, so the PDF can print both lines.
+- `Org`: `identityHashes` (string array, indexed for lookup).
+
+Reward enums and shared types live in plain modules under `lib/rewards/`, never in a `"use server"` file (Next 16.2.6 forbids type exports there).
+
+---
+
+## 16. Where it hooks into the code
+
+| Moment | Where | What rewards does |
+|---|---|---|
+| Rate shown | `components/booking/RateOptionPicker.tsx`, `components/rate-calculator/RateResultCard.tsx` | Shows "Earn about ₹X" per option, from a pure estimator in `lib/rewards/estimate.ts` |
+| Booking confirm | `actions/book/createShipment.action.ts` atomic transaction, and the domestic path | Apply coupon, redeem points with allocations, debit net payable, create PENDING earn, snapshot everything |
+| Delivered | Today DELIVERED is written from several places: `lib/tracking/carrierStatus.ts`, `lib/services/shipmentTracking.service.ts`, `lib/booking/domesticStatusTransition.ts`, and ops status changes. Phase 1 adds one `lib/rewards/onShipmentStatus.ts` entry point that every writer calls inside its transaction | Vest (if prepaid, or if paid), welcome, milestones |
+| Payment collected or written off | `lib/wallet/collections.ts` | Vest on full collection, void on write-off |
+| Cancelled | Cancellation path | Void pending earn, refund allocations, release coupon |
+| Top-up | Razorpay verify and webhook, admin manual credit | Create pending top-up bonus |
+| Invoice render | `lib/inngest/functions/generateShipmentInvoice.ts`, `lib/invoices/tax/money.ts` | Discount lines, new total invariant |
+| Scheduled jobs | Inngest cron functions (pattern in `lib/inngest/functions`) | Daily: expiry, expiring-soon nudges, anniversary, top-up bonus unlock check, nightly ledger reconciliation. Monthly: score and tier recompute |
+
+The nightly reconciliation compares `RewardAccount` balances to the ledger sum and alerts Sentry on any mismatch. It never auto-corrects.
+
+---
+
+## 17. Admin panel
+
+Lives at `app/(arena)/arena-dashboard/rewards`. Money material, so admin-only, with the rest of the arena team seeing none of it.
+
+- **Program config**: every knob in section 20, edited as a draft and published as a new version.
+- **Score and tiers**: factor on/off, weights, normalisation targets, tier cut-offs, rates, expiry. A live chart shows how many orgs would sit in each tier under the draft.
+- **Simulator**: replays the last N months of real shipments read-only through the draft config and shows, side by side with live: points issued, tier distribution, cost as % of markup, outstanding liability. Nothing is written.
+- **Coupons**: create, edit, pause, assign to orgs, see redemptions, discount given, and bookings driven.
+- **Campaigns**: create, schedule, pause, see usage.
+- **Milestones and bonuses**: edit ladder, welcome, anniversary, top-up slabs.
+- **Charge classifier**: view unclassified lines and fix keyword rules.
+- **Per-org panel** on the existing client detail page: balance, tier, latest score snapshot with factor breakdown, ledger, coupons used, and actions (adjust points, pin tier).
+- **Liability report**: outstanding available points in rupees, pending points, expiring next 30/90 days, issued vs redeemed vs expired by month, discount given as % of markup. Needed for finance; points outstanding are a liability in the books.
+
+### 17.1 Protection (D18)
+
+- Every page and action calls `requireArenaAdmin()` (`utils/arena-auth.ts`).
+- Publishing config, adjusting points, pinning a tier, and creating or activating a coupon or campaign also require **Clerk re-verification** (the user re-enters password or 2FA within the last 10 minutes). Check the Clerk v7 reverification API in `node_modules/@clerk/nextjs` before building.
+- Hard bounds in code that the panel cannot exceed (section 20).
+- Every publish shows a before and after diff and needs an explicit confirm.
+- Everything is written to `RewardAudit`.
+
+---
+
+## 18. Client experience
+
+### 18.1 Wallet page, Rewards tab
+
+- Hero: available points as rupees. Pending points below it, with the reason.
+- Tier card: tier name, its earn rate and expiry in plain words, progress to the next tier, up to three hints, and a downgrade warning when relevant.
+- "Your offers": assigned and auto-applied coupons the org can use now, with conditions in one line each.
+- Next milestone progress, counted on delivered shipments.
+- Expiring soon callout with rupee value and date.
+- Active campaign banner.
+- Ledger in plain language with the shipment number as a link ("+187, shipment ARN-240128") and the member's name on redemptions.
+- "How rewards work" explainer dialog, auto-shown once.
+
+### 18.2 Booking flow
+
+- Rate options show "Earn about ₹X" (D16), using the org's current tier and payment mode. Labelled "about" because coupons and later changes can move it.
+- Review step: coupon field plus chips for assigned and auto-applied offers, then a "Use points" control with the maximum pre-filled and editable. A live summary shows gross, coupon, points, net payable, and points to be earned.
+- Any trimming by caps or the margin guard is explained in one sentence.
+- Confirmation shows points earned (pending) and points used.
+
+### 18.3 Dashboard
+
+A compact card: balance, tier, and progress to the next milestone.
+
+### 18.4 Confetti
+
+Subtle, single short burst (canvas-confetti), on: tier up, milestone reached, welcome bonus, anniversary bonus. Not on every redemption.
+
+### 18.5 Loading states
+
+Every rewards surface uses granular shadcn `Skeleton` placeholders for the dynamic values only (balance, tier, ledger rows), sized to the final content so there is no layout shift. Static labels and headings render immediately.
+
+---
+
+## 19. Help docs (ships with each phase)
+
+Per `AGENTS.md`, each phase updates `lib/help/content/` in the same commit and runs `npm run test:server`.
+
+- Customer article (audiences `standard`, `ba`): how points work, tiers and how to move up, coupons, redemption limits by mode, expiry, why something is pending. Thresholds are read from the reward config, not typed in.
+- Ops article (`arena-ops`): what ops sees on a shipment (discounts, net payable to collect at the hub).
+- Admin article (`arena-admin` only): config, simulator, coupons, campaigns, liability report.
+- A changelog entry per release, tagged for the audiences it matters to.
+- No vendor names in any customer block.
+
+---
+
+## 20. Default configuration and hard bounds
+
+Every value here is admin-editable with no deploy, except the hard bounds, which live in code.
+
+| Knob | Default | Hard bounds |
+|---|---|---|
+| Point value | 1 point = 1 rupee | fixed |
+| Tier cut-offs | 0 / 250 / 500 / 750 (placeholder) | 0 to 1000, ascending |
+| Tier earn rates | 1.0 / 1.5 / 2.0 / 2.5% (placeholder) | 0 to 5% |
+| Tier expiry | 12 / 12 / 18 / 24 months | 6 to 36 months |
+| Score factors and weights | section 5.1 (placeholder) | weights sum to 100% |
+| downgradeGraceMonths | 3 | 1 to 6 |
+| payAtHubMultiplier | 0.8 | 0.5 to 1.0 |
+| maxEarnPct | 3% | 0 to 5% |
+| campaignMaxPct | 6% | 0 to 10% |
+| maxPointsPerShipment | 5,000 | 100 to 50,000 |
+| Redeem minimum total | intl 2,000 / domestic 300 | 100 and up |
+| Redeem cap | 20% / 20% | 5 to 40% |
+| Minimum points per redemption | 50 | 1 to 500 |
+| maxDiscountShareOfMarkup | 0.5 | 0.1 to 0.8 |
+| refundMinValidityDays | 30 | 7 to 90 |
+| Welcome bonus | 100, on | 0 to 1,000 |
+| Milestones | 10:200, 25:400, 50:750, 100:1,500, 250:4,000 | bonus 0 to 10,000 |
+| Anniversary bonus | 300, on | 0 to 2,000 |
+| Top-up bonus slabs | 10k:1%, 25k:1.5%, 50k:2% | 0 to 3% |
+| Top-up bonus caps | 1,500 per top-up, 3,000 per month | 0 to 10,000 |
+| Coupon percent off | per coupon | 1 to 50% |
+| Excluded org ids | Arena org, test orgs | |
+
+---
+
+## 21. Open items
+
+| Item | Owner | Blocks |
+|---|---|---|
+| CA confirms that coupons and redeemed points can be shown as a pre-supply discount that lowers taxable value, for both domestic and zero-rated export shipments | Finance / CA | Phase 2 go-live (phase 1 can build behind a flag) |
+| Tier names, score factor weights, normalisation targets, cut-offs, earn rates per tier | Management | Phase 4 go-live (engine and simulator can be built on placeholders) |
+| Top-up bonus slabs and caps | Management | Phase 6 |
+| Which test orgs to exclude | Ops | Phase 1 |
+
+---
+
+## 22. Build phases
+
+Each phase ships on its own, behind a `REWARDS_ENABLED` config switch, with help docs and a changelog entry.
+
+1. **Points core.** Schema, `lib/rewards` engine (pure functions with unit tests), charge classifier for every live vendor, reward base snapshot, PENDING earn at booking, one status entry point for vesting and voiding, collections hook (paid / written off), expiry job, reconciliation job, welcome bonus with identity hashes, milestones, anniversary. Everyone earns at a single interim rate until tiers ship. Read-only Rewards tab and "Earn about ₹X" on rate cards.
+2. **Redemption and invoices.** Use points at review, confirm-time validation, allocations, refund on cancel, margin guard, net payable for wallet and hub collection, invoice discount lines and the new total invariant. Needs CA sign-off before go-live.
+3. **Coupons.** Percent-off and bonus-points coupons, public, assigned, and auto-applied, admin coupon screens.
+4. **Score and tiers.** Monthly score job, snapshots, tier rules with grace, pins, customer tier card and hints, tier-based expiry. Needs management numbers before go-live.
+5. **Admin panel.** Full config editor with versioning, simulator, liability report, campaigns, re-verification on sensitive actions. (Basic admin read-only views ship with phase 1 so ops can support customers.)
+6. **Extras.** Wallet top-up bonus, campaign banners, notification and email set, weekly summary email, confetti.
+
+---
+
+## 23. Phase 1 build notes (2026.12.25)
+
+Built, behind `REWARDS_ENABLED` plus `REWARDS_PROGRAM_START` (both required; see `env.example`).
+
+| Piece | Where |
+|---|---|
+| Schema: `RewardAccount`, `RewardTransaction`, `RewardIdentityClaim`, `Shipment.rewardBaseAmount` and `pointsEarned` | `prisma/schema.prisma` |
+| Config as code, version `code-1` | `lib/rewards/config.ts` |
+| Charge classifier, reward base, earn formula, vesting rules, dates, milestones, identity hashes (pure, unit tested) | `lib/rewards/{classify,base,earn,identity,estimate}.ts`, `utils/rewards.test.ts` |
+| PENDING earn written in the booking transaction, base and points frozen on the shipment | `actions/book/createShipment.action.ts` |
+| One sync entry point for vest, void and restore, plus welcome and milestones | `lib/rewards/ledger.ts` `syncShipmentRewards` |
+| Hooks: ops status change, carrier tracking, hub payment, reversal, write-off | `companySideBookings.action.ts`, `domesticStatusTransition.ts`, `paymentCollection.action.ts` |
+| Daily job: expiry, catch-up resync, held welcome bonuses, anniversaries, reconciliation | `lib/inngest/functions/rewardsDaily.ts` |
+| Customer Rewards tab on the wallet page; "Earn about ₹X" on booking rate cards | `components/rewards`, `app/(tenant)/wallet`, `components/booking/RateOptionPicker.tsx` |
+| Admin read-only Rewards card on the account page | `components/accounts/detail/AccountRewardsCard.tsx` |
+| Help: customer guide (listed only while switched on), admin guide, changelog | `lib/help/content/rewards.ts`, `changelog.ts` |
+
+Where the build differs from the spec above, and why:
+
+1. **Hooks run after the commit, not inside the caller's transaction** (section 16). A rewards fault must never fail a status change or a payment. `syncShipmentRewards` reads current state, so it is idempotent, and the daily job resyncs any earn left out of step, so a missed call heals within a day.
+2. **No `Org.identityHashes` column** (section 13). Hashes are computed from the org's KYC numbers when a bonus is claimed, and the claim is recorded in `RewardIdentityClaim`, unique on `(claimKey, identityHash)`. Same guarantee, nothing to keep in step with KYC edits.
+3. **No separate award guard tables** (section 15). `RewardTransaction` is unique on `(orgId, bonusKey)`, with keys `WELCOME`, `MILESTONE:25` and `ANNIVERSARY:2027`.
+4. **Phase 1 voids by status.** A voided earn is the same row with status `VOIDED`, not a separate `VOID` row; undoing a cancellation or a write-off flips it back to `PENDING`. The `VOID` type is reserved for phase 2.
+5. **Welcome bonus at launch:** paid on an org's first rewards-earning booking that vests, so existing customers get it on their first delivered booking after launch. **Confirm or change before go-live.**
+6. **Milestones at launch:** a milestone the org had already passed on `REWARDS_PROGRAM_START` is not paid; the progress bar still counts lifetime deliveries. Without this, an org with 120 deliveries would collect four bonuses on day one. **Confirm or change before go-live.**
+7. **Interim rate** is 1% (the lowest placeholder tier) with 12 month expiry for everyone until phase 4.
+8. **Excluded orgs** come from `REWARDS_EXCLUDED_ORG_IDS`; Arena's own org (`ARENA_ORG_ID`) is always excluded.
+
+Left for later phases: "Earn about ₹X" on the standalone rate calculator (booking cards only for now), notifications and emails (phase 6), redemption allocations, coupons, audit log and admin-editable charge rules (their phases).
+
+Before switching it on: `npx prisma db push`, set the four `REWARDS_*` variables, redeploy, and sync the app to Inngest so `rewards-daily` is registered.
+
+---
+
+## 24. Phase 2 build notes (2026.12.25)
+
+Built, behind `REWARDS_REDEMPTION_ENABLED=true` on top of the phase 1 switches. Separate so points can go live before the CA signs off on the GST treatment (section 21).
+
+| Piece | Where |
+|---|---|
+| Schema: `RewardRedemptionAllocation`, `Shipment.pointsRedeemed` and `netPayable`, `ShipmentInvoice.pointsDiscountAmount` | `prisma/schema.prisma` |
+| Redeem knobs (per mode minimum and cap, minimum points, margin share, refund validity); config version `code-2` | `lib/rewards/config.ts` |
+| Limits, margin guard, request check, customer messages, FIFO plan, refund expiry (pure, unit tested) | `lib/rewards/redeem.ts`, `utils/rewards.test.ts` |
+| Spend inside the booking transaction: limits re-run on the balance read there, conditional account decrement, conditional batch updates, REDEEM row and allocations | `lib/rewards/ledger.ts` `redeemPointsForBooking`, `actions/book/createShipment.action.ts` |
+| Refund on cancel through `syncShipmentRewards`, each allocation back to its batch with the 30 day floor; daily job catches missed refunds | `lib/rewards/ledger.ts` |
+| Wallet debited the net; pay at hub collections, queue totals and aging chase the net | `createShipment.action.ts`, `lib/wallet/collections.ts` `collectionDue`, `adminLedger.ts`, `adminQueries.ts`, `paymentCollection.action.ts` |
+| Invoice: negative "Discount (reward points)" line, total equals the net, invariants extended and property tested | `lib/invoices/tax/money.ts`, `build.ts`, `utils/invoiceMoney.test.ts` |
+| "Use reward points" on the review step, off by default, amount committed on blur | `components/booking/PointsRedeemPanel.tsx`, `ReviewStep.tsx`, `BookingWizard.tsx` |
+| Shipment pages: points used and amount paid (tenant pricing, ops hero) | `app/(tenant)/shipments/[id]`, both ops booking pages |
+| Help: customer guide section and invoices note (shown only while switched on), admin and ops guides, changelog | `lib/help/content/` |
+
+Where the build differs from the spec above, and why:
+
+1. **One negative discount line, not a pro rata cut on each charge** (section 11). Every line on a booking invoice carries the same rate, so a single negative line lowers taxable value and GST by exactly the same amount and the customer can see it. Show this to the CA with the rest of D1.
+2. **A changed request fails, it is not trimmed** (section 8.2). If the balance or limits no longer allow the number the customer confirmed, the booking is refused with a clear message and nothing is charged; the review step resets points and reloads the balance. Charging a different total from the one on screen would be worse.
+3. **`quotedTotal` stays the gross service price.** `netPayable` is written only when points come off; null keeps the old meaning, so old bookings and every quotedTotal reader are untouched.
+4. **Refunds go back by status, not by a `REDEEM_REFUND` row.** The REDEEM row moves to `VOIDED` and its allocations are marked refunded. A refund row would double count against the batches.
+5. **Undoing a cancellation does not take refunded points again.** They may already be spent. It is reported to Sentry for a manual adjustment.
+6. **A write-off keeps redeemed points spent.** Only the cash part went unpaid.
+7. **"Use points" starts off**, with the maximum filled in once turned on (section 18.2 says pre-filled). Points are never spent without the customer choosing to.
+8. **Minimum points is a balance threshold, not a per-booking minimum** (section 8.1). The margin guard allows only about ₹24 on a ₹377 domestic booking at 15% markup, so "at least 50 per redemption" blocked every booking under about ₹1,350. Now the balance must reach 50 before points can be used, then any amount up to the booking's limit.
+
+Left for later: coupons (phase 3, the limits already take a `couponDiscount`), the "points earned" note under the invoice totals, points on the confirmation screen and email, and a credit note path for cancelled invoiced bookings (none exists today for any booking).
+
+Before switching it on: CA sign-off, `npx prisma db push`, set `REWARDS_REDEMPTION_ENABLED=true`, redeploy.
+
+---
+
+## 25. Phase 3 build notes (2026.12.25)
+
+Built, behind `REWARDS_COUPONS_ENABLED=true` on top of `REWARDS_ENABLED`. Separate from redemption so each can go live on its own; percent off coupons are an invoice discount, so this also waits on CA sign-off. Admins can create coupons while it is off.
+
+Where things live:
+
+- Pure rules: `lib/rewards/coupons.ts` (codes, account checks, booking checks, discount, best auto offer, admin validation and bounds). `lib/rewards/checkout.ts` works out gross, coupon, points, net and points earned for the review step, and the wizard submits from the same call.
+- Database: `lib/rewards/couponLedger.ts` (offers for an org, typed code lookup with the wrong-code limit, plan before the transaction, apply inside it, release on cancel). Admin reads in `lib/rewards/couponAdmin.ts`, actions in `actions/rewards/adminCoupons.action.ts`, customer code check in `actions/rewards/checkCouponCode.action.ts`.
+- Screens: `components/booking/CouponPanel.tsx` (review step), "Your offers" in `components/rewards/RewardsPanel.tsx`, admin at `/arena-dashboard/rewards/coupons` (list, new, detail with account list and uses, edit).
+- Schema: `Coupon`, `CouponAssignment`, `CouponRedemption`, `CouponCodeAttempt`, `RewardAudit`; `Shipment.couponId` and `couponDiscount`; `ShipmentInvoice.discountAmount`; `RewardTransaction.couponId` and `couponBonusPoints`.
+
+Where it differs from the spec:
+
+1. **Eligibility is typed columns, not a JSON blob.** A bad rule cannot be saved and every check is a plain comparison. Left out for now: tiers (phase 4) and domestic zones (zones are per courier, not a stable property of a booking). "Specific org ids" is the `ASSIGNED` kind.
+2. **Bonus points are folded into the booking's EARN row**, not a separate `COUPON_BONUS` row. The row records `couponId` and `couponBonusPoints`, and the points vest, void and expire with the booking. `COUPON_BONUS` stays reserved.
+3. **The coupon is never trimmed at confirm.** The spec trims points first, then the coupon. The review step does exactly that (the coupon is capped at the margin guard, points get what is left), but at confirm a coupon whose amount changed refuses the booking instead, as points do, so nobody is charged an amount they did not see.
+4. **Percent off is taken off the tax inclusive total**, like points, capped at the coupon's rupee maximum and the margin guard. Economically the same as a percent off the pre-tax price.
+5. **Race safety**: the conditional count increment on `Coupon` both enforces `maxRedemptions` and locks the coupon row, and the per-org count runs after it, so concurrent bookings cannot exceed either limit.
+6. **Locked after use**: once any booking has used a coupon, its code, kind and effect cannot be edited (invoices and ledger rows already describe it). Rules, dates and limits stay editable.
+7. **Re-verification**: create, edit, switch on and changing the account list need a Clerk re-verification within 10 minutes (`has({ reverification: "strict" })` on the server, `useReverification` in the client). Pausing does not. Everything is written to `RewardAudit`.
+8. **The coupons admin page** and its route are admin-only in the sidebar and `proxy.ts`, like wallets.
+9. **Undoing a cancellation** does not take the coupon use again, matching points.
+
+Left for later: coupon notifications (phase 6), campaign banners, flat rupee and free pickup coupon types, bulk unique codes, tier eligibility (phase 4), and the "points earned" line on the invoice.
+
+## 26. Phases 4 to 6 build notes (2026.12.25)
+
+What was built:
+
+- **Live config.** `lib/rewards/configSchema.ts` (knobs, bounds check, diff) and `lib/rewards/liveConfig.ts`: the highest `RewardConfigVersion` row, else the code defaults (`code-4`). Held in memory 60 seconds per instance; a publish clears its own instance. Ledger rows record `db-N` or `code-4`. Coupon bounds and `REWARDS_BOUNDS` stay in code.
+- **Score and tiers.** `lib/rewards/score.ts` (pure), `lib/rewards/tiers.ts` (inputs, earn tier, pins, monthly run), `lib/inngest/functions/rewardsMonthly.ts` (08:00 IST on the 1st, scores the previous IST month, idempotent on `LoyaltyScoreSnapshot (orgId, periodMonth)`). Behind `REWARDS_TIERS_ENABLED`; while off everyone earns the interim rate and expiry.
+- **Campaigns.** `lib/rewards/campaigns.ts` (pure), `campaignLedger.ts`, `campaignAdmin.ts`, `actions/rewards/adminCampaigns.action.ts`, admin at `/arena-dashboard/rewards/campaigns`. Shown on the dashboard rewards card, the Rewards tab notice, the booking estimate and review line.
+- **Admin.** `/arena-dashboard/rewards` overview (`lib/rewards/report.ts`), `/settings` (editor, simulator in `lib/rewards/simulate.ts`, publish with diff and note, version list), account card with tier, pin, score factors, adjust points and pin tier (`actions/rewards/adminAccounts.action.ts`). Sidebar "Coupons" became "Rewards".
+- **Top-up bonus.** `grantTopUpBonus`, `unlockTopUpBonuses`, `voidPendingTopUpBonuses` in `ledger.ts`; Razorpay webhook and manual credits with the new `WalletTransaction.customerPayment` tick. Behind `REWARDS_TOPUP_BONUS_ENABLED`.
+- **Notifications.** `lib/rewards/notify.ts`, kind `REWARDS`, inbox plus email to `Org.email`; weekly summary in `rewardsWeekly.ts` (Mondays 09:00 IST, only accounts with activity). Confetti in `components/rewards/Celebrate.tsx`, once per moment per browser, off under reduced motion.
+- **Leftovers.** Points earned on the confirmation screen, the BOOKED email (never to a BA's client) and the tax invoice footer (`ShipmentSnapshot.pointsEarned`). Credit note on cancel: `lib/inngest/functions/issueCreditNote.ts`, event `shipment/cancelled`, behind `INVOICE_CREDIT_NOTES_ENABLED`.
+
+Where it differs from the spec:
+
+1. **Hooks run after commit**, as in phase 1: tier, campaign and top-up writes never fail a booking or a payment, and the daily job catches up.
+2. **The redeem notification goes to the whole org.** The inbox cannot target org admins only.
+3. **The hold penalty counts ON_HOLD status events** in the last 12 months, the only record of a hold.
+4. **The campaign per-account cap is soft**: counted at plan time, so two simultaneous bookings can both pass it.
+5. **A manual wallet debit voids all of the org's pending top-up bonuses**, not only the one it relates to. Simple and safe; ops can re-grant by adjustment.
+6. **The top-up monthly cap is per identity** (PAN or Aadhaar hash across orgs), falling back to per org when an org has no hashes.
+7. **The help centre prints the code defaults.** After a publish, the Settings page and the customer's Rewards tab show the live numbers.
+8. **No charge-classifier admin.** Classification stays in code (`lib/rewards/classify.ts`).
+9. **The simulator leaves out bonuses and campaigns**, and caps at 20,000 shipments.
+10. **Credit notes wait 24 hours** after cancel and only issue if still cancelled. The credit note row is stored `CANCELLED` like the invoice it reverses, so both drop out of paid totals; its PDF has no status mark and says any refund is credited separately. Cancelling still does not refund the wallet.
+11. **Campaign creation sends no notification.** The banner carries it; a blast to every account was left out.
+
+Still open: `npx prisma db push` (new tables and columns), CA sign-off on credit notes, real numbers for tiers, score targets and top-up slabs (placeholders in `config.ts` until published from Settings).

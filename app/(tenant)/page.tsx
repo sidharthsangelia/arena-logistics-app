@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
@@ -55,6 +55,8 @@ import { STATUS_CONFIG } from "@/utils/statusConfigColors";
 import { prisma } from "@/utils/db";
 import { getCurrentOrg, getOrgShell } from "@/utils/tenant";
 import { getCachedWalletBalance } from "@/lib/wallet/queries";
+import { rewardsActiveFor, rewardsEnabled } from "@/lib/rewards/flags";
+import { getRewardsCompact } from "@/lib/rewards/queries";
 import { resolveLowBalanceThreshold } from "@/utils/wallet/config";
 import { OnboardingChecklist } from "@/components/onboarding/OnboardingChecklist";
 import {
@@ -76,6 +78,8 @@ import {
   QuotesBodySkeleton,
   RecentShipmentsBodySkeleton,
   RecentShipmentsTableHeader,
+  RewardsSubSkeleton,
+  RewardsValueSkeleton,
   WalletActivityBodySkeleton,
 } from "./_dashboard/parts";
 
@@ -128,9 +132,24 @@ function formatDate(date: Date) {
   return dateFormatter.format(date);
 }
 
+// YYYY-MM-DD in IST, so day maths ignores the time of day.
+const istDayKey = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+
+/**
+ * Whole IST calendar days from today until `date`. A millisecond diff against
+ * Date.now() moved with every render, so the HTML and the RSC payload could
+ * disagree on the count (and the expiring colour) and fail hydration. Calendar
+ * days only change at IST midnight.
+ */
 function daysUntil(date: Date) {
-  const ms = date.getTime() - Date.now();
-  return Math.ceil(ms / (1000 * 60 * 60 * 24));
+  const target = Date.parse(istDayKey.format(date));
+  const today = Date.parse(istDayKey.format(new Date()));
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -544,6 +563,7 @@ async function QuotesBody({ summary }: { summary: QuotesSummaryPromise }) {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <p
+                        suppressHydrationWarning
                         className={`text-xs mt-0.5 flex items-center gap-1 w-fit cursor-help ${
                           expiringSoon ? "text-destructive" : "text-muted-foreground"
                         }`}
@@ -702,6 +722,48 @@ async function ClientsCard({ orgId }: { orgId: string }) {
 // shell.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Reward points (rewardsSystem.md 18.3)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const rewardsCompactFor = cache(async () => {
+  const org = await getCurrentOrg();
+  if (!org || !rewardsActiveFor(org)) return null;
+  return getRewardsCompact(org);
+});
+
+async function RewardsValue() {
+  const r = await rewardsCompactFor();
+  if (!r) return <span className="text-sm text-muted-foreground">Not available on this account</span>;
+  return (
+    <span className="flex items-baseline gap-2">
+      <span className="text-2xl font-semibold">{formatMoney(r.available)}</span>
+      {r.tierName && <Badge variant="secondary">{r.tierName}</Badge>}
+    </span>
+  );
+}
+
+async function RewardsSub() {
+  const r = await rewardsCompactFor();
+  if (!r) return null;
+  return (
+    <div className="space-y-0.5">
+      <p>
+        {r.next
+          ? `${r.next.threshold - r.next.delivered} more delivered for a ${formatMoney(r.next.points)} bonus`
+          : "Every milestone reached. Thank you for shipping with us."}
+      </p>
+      {r.campaign ? (
+        <p className="text-foreground">
+          {r.campaign.bannerText ?? `${r.campaign.name}: ${Number(r.campaign.multiplier.toFixed(2))}x points`} until {formatDate(new Date(`${r.campaign.lastDay}T12:00:00+05:30`))}
+        </p>
+      ) : (
+        <p>{formatMoney(r.pending)} pending, unlocking on delivery</p>
+      )}
+    </div>
+  );
+}
+
 async function GreetingName() {
   const org = await getCurrentOrg();
   if (!org) redirect("/onboarding");
@@ -830,6 +892,22 @@ export default async function DashboardOverviewPage() {
               body: (
                 <Suspense fallback={<QuotesBodySkeleton rows={RECENT_QUOTES_LIMIT} />}>
                   <QuotesBody summary={quotes} />
+                </Suspense>
+              ),
+            }
+          : undefined
+      }
+      rewards={
+        rewardsEnabled()
+          ? {
+              value: (
+                <Suspense fallback={<RewardsValueSkeleton />}>
+                  <RewardsValue />
+                </Suspense>
+              ),
+              sub: (
+                <Suspense fallback={<RewardsSubSkeleton />}>
+                  <RewardsSub />
                 </Suspense>
               ),
             }

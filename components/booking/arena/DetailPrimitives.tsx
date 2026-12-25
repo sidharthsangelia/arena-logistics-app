@@ -94,6 +94,7 @@ export function HeroStat({
   value,
   strong,
   warn,
+  note,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
@@ -102,6 +103,8 @@ export function HeroStat({
   strong?: boolean;
   /** Amber the value when it flags a gap ops must fill (e.g. no carrier). */
   warn?: boolean;
+  /** One short muted line under the value (e.g. reward points taken off). */
+  note?: string;
 }) {
   return (
     <div className="min-w-0">
@@ -119,6 +122,7 @@ export function HeroStat({
       >
         {value}
       </p>
+      {note && <p className="mt-0.5 truncate text-xs text-muted-foreground">{note}</p>}
     </div>
   );
 }

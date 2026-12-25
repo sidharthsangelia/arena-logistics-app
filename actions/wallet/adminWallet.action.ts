@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 
 import { prisma } from "@/utils/db";
@@ -12,6 +13,7 @@ import {
   requireArenaAdmin,
 } from "@/utils/arena-auth";
 import { invalidateWalletBalance } from "@/lib/wallet/queries";
+import { grantTopUpBonus, voidPendingTopUpBonuses } from "@/lib/rewards/ledger";
 import { getWalletTransactionsForExport } from "@/lib/wallet/adminLedger";
 import type { TxnSortField } from "@/lib/wallet/adminConfig";
 import {
@@ -58,7 +60,7 @@ export async function adjustWalletBalanceAction(
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
     }
 
-    const { orgId, direction, amount, reason, reference } = parsed.data;
+    const { orgId, direction, amount, reason, reference, customerPayment } = parsed.data;
 
     const org = await prisma.org.findUnique({
       where: { id: orgId },
@@ -128,9 +130,11 @@ export async function adjustWalletBalanceAction(
       };
     }
 
-    await prisma.walletTransaction.create({
+    const ledgerRow = await prisma.walletTransaction.create({
+      select: { id: true },
       data: {
         walletId: wallet.id,
+        customerPayment: direction === "credit" && customerPayment,
         type: direction === "credit" ? WalletTxnType.MANUAL_CREDIT : WalletTxnType.MANUAL_DEBIT,
         status: WalletTxnStatus.SUCCESS,
         amount: new Decimal(amount.toFixed(4)),
@@ -144,6 +148,14 @@ export async function adjustWalletBalanceAction(
 
     invalidateWalletBalance(orgId);
     for (const path of ADJUSTMENT_PATHS) revalidatePath(path);
+
+    // Rewards top-up bonus (rewardsSystem.md 12.4): a customer payment can earn
+    // one; money taken back out voids any still pending. Both never throw.
+    if (direction === "credit" && customerPayment) {
+      after(() => grantTopUpBonus(ledgerRow.id));
+    } else if (direction === "debit") {
+      after(() => voidPendingTopUpBonuses(orgId, `Wallet debited by Arena: ${reason}`));
+    }
 
     Sentry.addBreadcrumb({
       level: "info",

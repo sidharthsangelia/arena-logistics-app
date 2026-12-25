@@ -31,6 +31,8 @@ const isTenantRoute = createRouteMatcher(["/((?!api).*)"]); // excludes all /api
 const isArenaMoneyRoute = createRouteMatcher([
   "/arena-dashboard/wallets(.*)",
   "/arena-dashboard/invoices(.*)",
+  // Coupons give money away.
+  "/arena-dashboard/rewards(.*)",
   // Building a rate card sets the markup on a document a customer receives, and
   // the internal audience produces our buying price as a file.
   "/arena-dashboard/quotes/new-rate-card(.*)",

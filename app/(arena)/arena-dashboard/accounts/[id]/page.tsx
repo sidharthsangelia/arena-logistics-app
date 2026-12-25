@@ -36,6 +36,11 @@ import AccountContactCard from "@/components/accounts/detail/AccountContactCard"
 import AccountMetaCard from "@/components/accounts/detail/AccountMetaCard";
 import OrgTeamCard from "@/components/accounts/detail/OrgTeamCard";
 import OrgSettingsCard from "@/components/accounts/detail/OrgSettingsCard";
+import {
+  AccountRewardsCard,
+  AccountRewardsCardSkeleton,
+} from "@/components/accounts/detail/AccountRewardsCard";
+import { rewardsEnabled } from "@/lib/rewards/flags";
 import RecentShipmentsTable from "@/components/accounts/detail/RecentShipmentsTable";
 import RecentQuotesTable from "@/components/accounts/detail/RecentQuotesTable";
 import RecentClientsTable from "@/components/accounts/detail/RecentClientsTable";
@@ -150,6 +155,17 @@ async function AccountOverview({
 
         <div className="space-y-6">
           <AccountContactCard account={account} />
+
+          {/* Points are a liability on Arena's books: admins only, like markup. */}
+          {viewerCanSeeMoney && rewardsEnabled() && (
+            <Suspense fallback={<AccountRewardsCardSkeleton />}>
+              <AccountRewardsCard
+                orgId={account.id}
+                skipPayment={account.skipPayment}
+                isBusinessAssociate={account.isBusinessAssociate}
+              />
+            </Suspense>
+          )}
 
           <Suspense fallback={<OrgTeamCardSkeleton />}>
             <AccountTeam clerkOrgId={account.clerkOrgId} />

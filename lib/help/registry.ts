@@ -29,6 +29,7 @@ import { ratesArticles } from "./content/rates";
 import { bookingArticles } from "./content/booking";
 import { afterBookingArticles } from "./content/after-booking";
 import { moneyArticles } from "./content/money";
+import { rewardsArticles } from "./content/rewards";
 import { clientArticles } from "./content/clients";
 import { opsArticles } from "./content/ops";
 import { opsAdminArticles } from "./content/ops-admin";
@@ -42,6 +43,7 @@ export const ALL_ARTICLES: readonly HelpArticle[] = [
   ...afterBookingArticles,
   ...clientArticles,
   ...moneyArticles,
+  ...rewardsArticles,
   ...accountArticles,
   ...troubleshootingArticles,
   ...opsArticles,

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 
 import { prisma } from "@/utils/db";
@@ -11,7 +12,8 @@ import {
   requireArenaAdmin,
   requireArenaMember,
 } from "@/utils/arena-auth";
-import { amountOwed, deriveCollectionStatus } from "@/lib/wallet/collections";
+import { amountOwed, collectionDue, deriveCollectionStatus } from "@/lib/wallet/collections";
+import { syncShipmentRewards } from "@/lib/rewards/ledger";
 import {
   recordCollectionSchema,
   reverseCollectionSchema,
@@ -40,6 +42,9 @@ const COLLECTION_PATHS = ["/arena-dashboard/wallets", "/arena-dashboard/bookings
 function revalidateCollectionViews(shipmentId: string) {
   for (const path of COLLECTION_PATHS) revalidatePath(path);
   revalidatePath(`/arena-dashboard/bookings/${shipmentId}`);
+  // Every collection write ends here, so this is where a pay at hub booking's
+  // points unlock (fully paid and delivered) or are voided (written off).
+  after(() => syncShipmentRewards(shipmentId));
 }
 
 function toNumber(value: Decimal | number | null | undefined): number {
@@ -63,7 +68,7 @@ async function syncShipmentCollectionState(
   const [shipment, live] = await Promise.all([
     tx.shipment.findUniqueOrThrow({
       where: { id: shipmentId },
-      select: { quotedTotal: true, paymentCollectionStatus: true },
+      select: { quotedTotal: true, netPayable: true, paymentCollectionStatus: true },
     }),
     tx.paymentCollection.aggregate({
       where: { shipmentId, reversedAt: null },
@@ -72,7 +77,8 @@ async function syncShipmentCollectionState(
   ]);
 
   const collected = toNumber(live._sum.amount);
-  const quotedTotal = shipment.quotedTotal == null ? null : toNumber(shipment.quotedTotal);
+  // The amount due: net of any reward points (lib/wallet/collections.ts).
+  const quotedTotal = collectionDue(shipment);
 
   const status = deriveCollectionStatus({
     collected,
@@ -115,6 +121,7 @@ export async function recordPaymentCollectionAction(
         shipmentNumber: true,
         currency: true,
         quotedTotal: true,
+        netPayable: true,
         paymentDeferred: true,
         paymentCollectedAmount: true,
       },
@@ -137,7 +144,7 @@ export async function recordPaymentCollectionAction(
       };
     }
 
-    const quotedTotal = toNumber(shipment.quotedTotal);
+    const quotedTotal = collectionDue(shipment) ?? 0;
     const alreadyCollected = toNumber(shipment.paymentCollectedAmount);
     const owed = amountOwed(quotedTotal, alreadyCollected);
 

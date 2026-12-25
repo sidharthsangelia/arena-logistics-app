@@ -325,3 +325,11 @@ export function billingEmails(issuer: InvoiceIssuer = ISSUER): string[] {
     .map((e) => e.trim())
     .filter(Boolean);
 }
+
+/**
+ * Credit notes for cancelled bookings (INVOICE_CREDIT_NOTES_ENABLED). Off by
+ * default: a credit note is a GST document and waits on CA sign-off.
+ */
+export function creditNotesEnabled(): boolean {
+  return process.env.INVOICE_CREDIT_NOTES_ENABLED === "true";
+}

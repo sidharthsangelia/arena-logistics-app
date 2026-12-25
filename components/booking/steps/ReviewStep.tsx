@@ -42,6 +42,10 @@ import {
   needsEwayBillNumber,
 } from "@/lib/booking/domesticDocs";
 import { domesticCodAmount } from "@/lib/booking/domesticRequest";
+import type { RewardsEstimateContext } from "@/lib/rewards/estimate";
+import type { Checkout, CouponChoice } from "@/lib/rewards/checkout";
+import { PointsRedeemPanel } from "../PointsRedeemPanel";
+import { CouponPanel } from "../CouponPanel";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -521,12 +525,28 @@ function RouteBar({ data }: { data: BookingFormData }) {
 // Charge breakdown — international service + door-pickup first mile → total.
 // ---------------------------------------------------------------------------
 
-function ChargeBreakdown({ data }: { data: BookingFormData }) {
+function ChargeBreakdown({
+  data,
+  pointsUsed = 0,
+  couponDiscount = 0,
+  couponLabel = null,
+  pointsEarned = null,
+  campaignName = null,
+}: {
+  data: BookingFormData;
+  pointsUsed?: number;
+  couponDiscount?: number;
+  couponLabel?: string | null;
+  /** What this booking earns, once delivered. Null hides the line. */
+  pointsEarned?: number | null;
+  /** A live campaign boosting these points, named in the line. */
+  campaignName?: string | null;
+}) {
   const service = data.selectedService;
   if (!service) return null;
   const isDomestic = data.mode === "DOMESTIC";
   const firstMile = firstMileChargeOf(data);
-  const total = service.price + firstMile;
+  const total = Math.max(0, service.price + firstMile - couponDiscount - pointsUsed);
 
   return (
     <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm">
@@ -540,11 +560,29 @@ function ChargeBreakdown({ data }: { data: BookingFormData }) {
           <span className="text-foreground">{fmt(firstMile, service.currency)}</span>
         </div>
       )}
+      {couponDiscount > 0 && (
+        <div className="mt-1 flex justify-between text-emerald-700 dark:text-emerald-400">
+          <span>{couponLabel ? `Coupon (${couponLabel})` : "Coupon"}</span>
+          <span>−{fmt(couponDiscount, service.currency)}</span>
+        </div>
+      )}
+      {pointsUsed > 0 && (
+        <div className="mt-1 flex justify-between text-emerald-700 dark:text-emerald-400">
+          <span>Reward points</span>
+          <span>−{fmt(pointsUsed, service.currency)}</span>
+        </div>
+      )}
       <Separator className="my-2" />
       <div className="flex justify-between text-base font-semibold text-foreground">
         <span>Total payable</span>
         <span>{fmt(total, service.currency)}</span>
       </div>
+      {pointsEarned !== null && pointsEarned > 0 && (
+        <p className="mt-1 text-right text-xs text-muted-foreground">
+          You earn about ₹{pointsEarned.toLocaleString("en-IN")} in points
+          {campaignName ? `, boosted by ${campaignName}` : ""}, unlocking on delivery
+        </p>
+      )}
 
       {/* COD sits BELOW the total on purpose. It is not part of what the
           customer pays Arena — it is money the courier collects from the
@@ -631,6 +669,17 @@ interface ReviewStepProps {
   accepted?: boolean;
   /** Ticking it enables the booking button in the wizard's footer. */
   onAcceptedChange?: (accepted: boolean) => void;
+  /** The org's rewards context. "Use points" shows when its redeem is set, the coupon row when its coupons are. */
+  rewards?: RewardsEstimateContext | null;
+  /**
+   * Gross, coupon, points and net, worked out by the wizard from the same
+   * pure module it submits from (lib/rewards/checkout.ts). Null when there is
+   * no service yet.
+   */
+  checkout?: Checkout | null;
+  onPointsChange?: (points: number) => void;
+  onCouponChoose?: (choice: CouponChoice) => void;
+  onCouponRemove?: () => void;
 }
 
 export default function ReviewStep({
@@ -640,9 +689,20 @@ export default function ReviewStep({
   onTopUpSuccess,
   accepted = false,
   onAcceptedChange,
+  rewards = null,
+  checkout = null,
+  onPointsChange,
+  onCouponChoose,
+  onCouponRemove,
 }: ReviewStepProps) {
   const [prohibitedOpen, setProhibitedOpen] = useState(false);
   const isDomestic = data.mode === "DOMESTIC";
+
+  // Previews only. The booking re-checks all of it on the server.
+  const grossTotal = data.selectedService ? data.selectedService.price + firstMileChargeOf(data) : 0;
+  const redeemLimits = checkout?.redeemLimits ?? null;
+  const pointsUsed = checkout?.pointsUsed ?? 0;
+  const netTotal = checkout?.netTotal ?? grossTotal;
 
   const ownerLabel: Record<string, string> = {
     SELF: "My saved profile",
@@ -764,17 +824,44 @@ export default function ReviewStep({
       <Section icon={Wallet} title="Payment">
         {data.selectedService ? (
           <div className="space-y-3">
+            {rewards?.coupons && checkout && onCouponChoose && onCouponRemove && (
+              <CouponPanel
+                coupon={checkout.coupon}
+                problem={checkout.couponProblem}
+                offers={checkout.offers}
+                boostPoints={checkout.earn?.boostPoints ?? 0}
+                onChoose={onCouponChoose}
+                onRemove={onCouponRemove}
+              />
+            )}
+
+            {redeemLimits && rewards?.redeem && onPointsChange && (
+              <PointsRedeemPanel
+                availablePoints={rewards.redeem.availablePoints}
+                limits={redeemLimits}
+                value={pointsUsed}
+                onChange={onPointsChange}
+              />
+            )}
+
             {/* Always show the breakdown so the total payable is unmistakable. */}
-            <ChargeBreakdown data={data} />
+            <ChargeBreakdown
+              data={data}
+              pointsUsed={pointsUsed}
+              couponDiscount={checkout?.couponDiscount ?? 0}
+              couponLabel={checkout?.coupon?.offer.code ?? checkout?.coupon?.offer.title ?? null}
+              pointsEarned={checkout?.earn?.points ?? null}
+              campaignName={checkout?.earn?.campaignPoints ? (rewards?.campaign?.name ?? null) : null}
+            />
 
             {skipPayment ? (
               <DeferredPaymentPanel
-                amountRupees={data.selectedService.price + firstMileChargeOf(data)}
+                amountRupees={netTotal}
                 currency={data.selectedService.currency}
               />
             ) : (
               <WalletPaymentSummary
-                requiredAmountRupees={data.selectedService.price + firstMileChargeOf(data)}
+                requiredAmountRupees={netTotal}
                 currency={data.selectedService.currency}
                 onSufficiencyChange={onWalletStatusChange}
                 onTopUpSuccess={onTopUpSuccess}

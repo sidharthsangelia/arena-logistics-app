@@ -1,4 +1,5 @@
 import { StatCardSubSkeleton, StatCardValueSkeleton } from "@/components/StatCard";
+import { rewardsEnabled } from "@/lib/rewards/flags";
 import {
   RECENT_SHIPMENTS_LIMIT,
   RECENT_WALLET_TXNS_LIMIT,
@@ -9,6 +10,8 @@ import {
   DashboardLayout,
   GreetingNameSkeleton,
   RecentShipmentsBodySkeleton,
+  RewardsSubSkeleton,
+  RewardsValueSkeleton,
   WalletActivityBodySkeleton,
 } from "./_dashboard/parts";
 
@@ -47,6 +50,8 @@ export default function DashboardLoading() {
         description: <CardDescriptionSkeleton w="w-28" />,
         body: <WalletActivityBodySkeleton rows={RECENT_WALLET_TXNS_LIMIT} />,
       }}
+      rewards={rewardsEnabled() ? { value: <RewardsValueSkeleton />, sub: <RewardsSubSkeleton /> } : undefined}
     />
   );
 }
+

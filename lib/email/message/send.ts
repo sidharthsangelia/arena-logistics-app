@@ -139,6 +139,8 @@ export async function sendArenaMessageEmails(params: {
   severity: NoticeSeverity;
   linkLabel: string | null;
   linkHref: string | null;
+  /** Resend tag, for telling message kinds apart in its dashboard. */
+  tagType?: string;
 }): Promise<number> {
   if (!process.env.RESEND_API_KEY) {
     Sentry.addBreadcrumb({
@@ -169,7 +171,7 @@ export async function sendArenaMessageEmails(params: {
         html,
         text,
         tags: [
-          { name: "type", value: "arena_message" },
+          { name: "type", value: params.tagType ?? "arena_message" },
           { name: "orgId", value: recipient.orgId },
         ],
       });

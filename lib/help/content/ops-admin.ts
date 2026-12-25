@@ -1,6 +1,12 @@
 import "server-only";
 
 import { CSB4_MAX_VALUE } from "@/lib/booking/cargo";
+import {
+  IMPORT_MAX_ROWS,
+  IMPORT_MAX_ZIP,
+  MARGIN_WARN_FLAT,
+  MARGIN_WARN_PERCENT,
+} from "@/lib/invoices/import/config";
 import type { HelpArticle } from "../types";
 
 /**
@@ -61,7 +67,7 @@ export const opsAdminArticles: HelpArticle[] = [
     audiences: ["arena-admin"],
     routes: [{ scope: "arena", path: "/wallets" }],
     keywords: ["wallet", "balance", "ledger", "credit", "debit", "add money", "remove money", "neft", "cheque", "offline payment", "collections", "write off", "razorpay", "refund"],
-    updated: "2026.11.21",
+    updated: "2026.12.25",
     related: ["ops-pay-on-arrival", "ops-invoices"],
     blocks: [
       {
@@ -93,6 +99,7 @@ export const opsAdminArticles: HelpArticle[] = [
           "A **reason** is required and recorded on the ledger. Write it so it makes sense months later: `NEFT received on 22 July against invoice 4471`.",
           "Add the **reference**: bank UTR, cheque number or UPI reference.",
           "A confirmation step shows exactly what will happen before it goes through. Your name is recorded on the entry.",
+          "Tick **This is a customer payment** when adding money they paid us. Only then can it earn the reward points top-up bonus, once that is switched on. Removing money by hand voids the account's pending top-up bonuses.",
         ],
       },
       { type: "heading", text: "Collections" },
@@ -113,8 +120,8 @@ export const opsAdminArticles: HelpArticle[] = [
     order: 21,
     audiences: ["arena-admin"],
     routes: [{ scope: "arena", path: "/invoices" }],
-    keywords: ["invoice", "tax invoice", "gst", "booking invoice", "account bill", "credit note", "missing invoice", "retry invoice", "numbering", "ARN", "igst", "cgst", "sgst"],
-    updated: "2026.11.21",
+    keywords: ["invoice", "tax invoice", "gst", "booking invoice", "account bill", "credit note", "missing invoice", "retry invoice", "numbering", "ARN", "igst", "cgst", "sgst", "cancelled booking"],
+    updated: "2026.12.25",
     related: ["ops-manual-invoices", "ops-billing-customers", "ops-gst-incident"],
     blocks: [
       {
@@ -127,7 +134,7 @@ export const opsAdminArticles: HelpArticle[] = [
         rows: [
           ["Booking tax invoice", "Automatically for every paid booking", "Already, from the wallet"],
           ["Manual tax invoice", "An admin, for work arranged off the platform. See [Manual invoices](help:ops-manual-invoices)", "Bank transfer, marked paid by hand"],
-          ["Credit note", "An admin, against an issued invoice", "Nothing to pay"],
+          ["Credit note", "An admin, against an issued manual invoice; or automatically for a cancelled booking when `INVOICE_CREDIT_NOTES_ENABLED=true`", "Nothing to pay"],
           ["Account bill", "An admin uploading a PDF from another system (**Issue an invoice**)", "Marked paid by hand"],
         ],
       },
@@ -150,6 +157,7 @@ export const opsAdminArticles: HelpArticle[] = [
           "Same state as Arena: CGST + SGST. Different state: IGST. Arena's state comes from `INVOICE_ISSUER_STATE_CODE`, which must equal the first two digits of `INVOICE_ISSUER_GSTIN`. The new-invoice page warns if they disagree.",
           "International freight is charged at 18% pending the CA's confirmation; switching to exempt is one setting in `lib/invoices/tax/config.ts`.",
           "Issued invoices are records. Never edit one in the database; correct it from the app.",
+          "Cancelled bookings, once `INVOICE_CREDIT_NOTES_ENABLED=true` (waits on CA sign-off): 24 hours after ops set a booking to Cancelled, if it is still cancelled and its tax invoice was issued, a credit note copying the invoice is issued with the next `ARNCN` number and the invoice is marked cancelled. Both drop out of the paid totals. Cancelling does not refund the wallet; refund by hand from [Wallets](app:/wallets).",
         ],
       },
     ],
@@ -167,12 +175,12 @@ export const opsAdminArticles: HelpArticle[] = [
       { scope: "arena", path: "/invoices/manual/[id]/edit" },
     ],
     keywords: ["manual invoice", "new invoice", "draft", "issue invoice", "credit note", "correction", "revise", "cancel invoice", "irn", "reimbursement", "place of supply", "consignment", "charges"],
-    updated: "2026.11.21",
-    related: ["ops-invoices", "ops-billing-customers"],
+    updated: "2026.12.20",
+    related: ["ops-invoices", "ops-billing-customers", "ops-bulk-invoice-import"],
     blocks: [
       {
         type: "p",
-        text: "For freight, customs clearance or other work arranged with Arena directly, outside the booking form. The customer is a **billing customer**, who may or may not have an Arena account.",
+        text: "For freight, customs clearance or other work arranged with Arena directly, outside the booking form. The customer is a **billing customer**, who may or may not have an Arena account. For a vendor's sheet of many shipments, use [Bulk import](app:/invoices/imports) instead.",
       },
       {
         type: "steps",
@@ -233,6 +241,68 @@ export const opsAdminArticles: HelpArticle[] = [
           "Details are copied once at linking. If the account's details change later, the customer's page shows the difference and offers **use their current details**. Nothing updates on its own, because an invoice address must not change behind your back.",
           "**Billed** counts issued and paid invoices. Booking invoices for a linked account are shown as a count, never added to outstanding: they were paid from the wallet.",
           "A customer can be removed only while they have nothing but drafts.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "ops-bulk-invoice-import",
+    title: "Bulk invoices from a vendor sheet",
+    summary: "Turning a vendor's monthly shipment sheet into one invoice per shipment, with your markup.",
+    category: "operations",
+    order: 23,
+    audiences: ["arena-admin"],
+    routes: [
+      { scope: "arena", path: "/invoices/imports" },
+      { scope: "arena", path: "/invoices/imports/[id]" },
+    ],
+    keywords: ["bulk invoice", "import", "excel", "csv", "delipack", "vendor sheet", "markup", "margin", "zip", "pdf range", "lrn"],
+    updated: "2026.12.20",
+    related: ["ops-manual-invoices", "ops-billing-customers"],
+    blocks: [
+      {
+        type: "p",
+        text: `For work a vendor moved for us off the platform, such as Delipack's monthly bill summary. Each shipment row becomes its own GST invoice to the customer you choose, priced at the vendor's charges plus your markup. Up to ${IMPORT_MAX_ROWS.toLocaleString("en-IN")} shipments per file.`,
+      },
+      {
+        type: "steps",
+        items: [
+          { title: "Upload the sheet", body: "On [Bulk import](app:/invoices/imports), choose the .xlsx or .csv file. The vendor is detected from its columns. A totals row or blank lines are skipped and listed at the top, so nothing is dropped silently." },
+          { title: "Check the columns", body: "Each vendor column is billed as a charge, printed as a detail, or not used. Pick the name each charge prints as; suggestions are offered (Fuel Hike as Fuel surcharge, ROV/Insurance as Insurance (ROV)). Two columns with the same name print as one line. A column marked **Needs a decision** blocks issuing until you choose. Your choices are saved for every future file from that vendor." },
+          { title: "Choose customers and markup", body: "Bill the whole file to one customer, or give row ranges to different customers. Rows are the numbers Excel shows. Each range has its own markup per charge, in rupees or percent, added only where the charge is not zero." },
+          { title: "Review the rows", body: "Every shipment shows its vendor cost, markup and total. Expand a row to see its charges and any warning. Untick a row to leave it out of this run: it gets no number and can be imported later." },
+          { title: "Issue", body: "Pick the invoice date and payment terms, then **Issue**. All invoices are numbered in one unbroken run and created together. If anything goes wrong, none are created and the page says why." },
+          { title: "Download PDFs", body: `PDFs are made when you ask for them, not at issue. Enter a range of invoice numbers and **Download ZIP**, up to ${IMPORT_MAX_ZIP.toLocaleString("en-IN")} at a time. A progress bar shows them being made; ones already made are reused.` },
+        ],
+      },
+      { type: "heading", text: "What stops an issue" },
+      {
+        type: "table",
+        head: ["Problem", "What to do"],
+        rows: [
+          ["A shipment's key (LRN for Delipack) appears twice, or was billed by an earlier import", "Leave the row out. A shipment is never billed twice"],
+          ["A charge cell is not a number, or is negative", "Fix the file and upload it again, or leave the row out"],
+          ["Rows with no customer", "Add a range for them, or **Leave these rows out**"],
+          ["A column that needs a decision", "Choose **Bill as a charge** or **Money, not billed** in Columns"],
+        ],
+      },
+      { type: "heading", text: "Warnings, which do not stop an issue" },
+      {
+        type: "list",
+        items: [
+          "**The vendor's total does not match its columns.** Your invoice always uses the columns. Delipack's Sub Total adds hold-day counts as rupees, so those rows are a few rupees over.",
+          "**A waybill rounded by Excel** (for example 22300000000000). It is left off the invoice; the LRN still identifies the shipment. Ask the vendor to format that column as text.",
+          `**A large markup**: over ${MARGIN_WARN_PERCENT}% or ₹${MARGIN_WARN_FLAT} is outlined so you can check it.`,
+        ],
+      },
+      { type: "heading", text: "After issue" },
+      {
+        type: "list",
+        items: [
+          "Imported invoices are ordinary manual invoices: correct, cancel, send or mark paid each one from its own page. There is no batch-wide correction.",
+          "Vendor cost and markup are kept per shipment with the import, so a later correction does not erase how it was priced.",
+          "The invoice date is the date you pick, not each shipment's pickup date. The pickup date prints on the invoice.",
+          "If issuing fails after numbers were reserved, they stay with the import and **Issue again** uses the same ones, so the series has no gap.",
         ],
       },
     ],

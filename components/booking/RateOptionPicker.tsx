@@ -29,6 +29,7 @@ import {
   Plane,
   SearchX,
   Truck,
+  Gift,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -50,11 +51,21 @@ import { cn } from "@/lib/utils";
 import type { RateQuote } from "@/lib/types";
 import type { ServiceOption } from "@/types/booking.types";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
-import { carrierLogo } from "@/lib/carrierLogo";
+import { carrierLogo, domesticCourierLogo } from "@/lib/carrierLogo";
 import { brandServiceName } from "@/lib/branding/serviceName";
 import { classifyServiceMode, type ServiceMode } from "@/lib/booking/serviceMode";
 import { arenaVendorFamily, groupQuotesByCourier, type CourierGroup } from "@/lib/rates/courierGroups";
 import CourierAlternatives from "@/components/rate-calculator/CourierAlternatives";
+import { estimatePointsForQuote, type RewardsEstimateContext } from "@/lib/rewards/estimate";
+
+/** Which logo table a card uses. See RateOptionCard. */
+export type RateLogoSource = "international" | "domestic";
+
+/** Where "Earn about ₹X" gets its numbers. Null or absent hides it. */
+export interface RateEarnEstimate {
+  ctx: RewardsEstimateContext;
+  mode: "DOMESTIC" | "INTERNATIONAL";
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -154,8 +165,12 @@ function RateOptionCard({
   courierLabel,
   fastestKey,
   onSelectAlternative,
+  earnEstimate,
+  logoSource = "international",
 }: {
   quote: RateQuote;
+  earnEstimate?: RateEarnEstimate | null;
+  logoSource?: RateLogoSource;
   selected: boolean;
   isCheapest: boolean;
   isFastest: boolean;
@@ -178,6 +193,11 @@ function RateOptionCard({
   const tax = quote.totalWithTax - quote.totalWithoutTax;
   const hasCharges = quote.charges.length > 0;
   const isArena = useIsArenaOrg();
+  // Same maths the booking freezes, on the price shown. "About" because points
+  // used or a coupon at checkout (later phases) lower it.
+  const earnPoints = earnEstimate
+    ? estimatePointsForQuote(quote, earnEstimate.ctx, earnEstimate.mode)
+    : 0;
 
   // White-label a vendor's own-brand services as "Arena" for customers on the
   // international service step. Arena staff and the domestic first-mile step
@@ -190,7 +210,13 @@ function RateOptionCard({
 
   // Resolved from the DISPLAYED name so the logo always matches the label. A
   // white-labelled "Arena Direct" must not sit next to a ShipGlobal logo.
-  const logo = carrierLogo(displayName);
+  // Domestic uses the courier table (Delhivery, XpressBees, ...) with no Arena
+  // fallback, exactly as the domestic rate calculator does: an unknown courier
+  // or a sourcing vendor's own-brand row shows no logo. carrierLogo only knows
+  // the international carriers and falls back to Arena for everything else,
+  // which is why every domestic card used to show the Arena logo.
+  const logo =
+    logoSource === "domestic" ? domesticCourierLogo(displayName) : carrierLogo(displayName);
 
   return (
     <div
@@ -243,7 +269,7 @@ function RateOptionCard({
               </div>
             )}
             <div className="flex items-center gap-1.5">
-              {showCarrierLogo && (
+              {showCarrierLogo && logo && (
                 <Image
                   src={logo.src}
                   alt={logo.alt}
@@ -305,6 +331,12 @@ function RateOptionCard({
                 <> · {money(quote.totalWithoutTax, quote.currency)} excl.</>
               )}
             </p>
+            {earnPoints > 0 && (
+              <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                <Gift className="h-2.5 w-2.5" />
+                Earn about {money(earnPoints, "INR")} in points
+              </p>
+            )}
           </div>
         </div>
       </button>
@@ -399,6 +431,10 @@ interface Props {
    * and off for the first-mile leg, whose list is short enough to read whole.
    */
   mergeByCourier?: boolean;
+  /** "Earn about ₹X" on each card, when the rewards program is on. */
+  earnEstimate?: RateEarnEstimate | null;
+  /** "domestic" for courier logos (Delhivery, XpressBees, ...). Defaults to international. */
+  logoSource?: RateLogoSource;
 }
 
 export function RateOptionPicker({
@@ -409,6 +445,8 @@ export function RateOptionPicker({
   showCarrierLogo,
   splitByMode,
   mergeByCourier,
+  earnEstimate,
+  logoSource,
 }: Props) {
   const [sortBy, setSortBy] = useState<SortKey>("price-asc");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -676,6 +714,8 @@ export function RateOptionPicker({
                 courierLabel={group.label}
                 fastestKey={fastestKey}
                 onSelectAlternative={onSelect}
+                earnEstimate={earnEstimate}
+                logoSource={logoSource}
               />
             );
           })}

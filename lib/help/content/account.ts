@@ -1,5 +1,6 @@
 import "server-only";
 
+import { rewardsSwitchOn } from "@/lib/rewards/switch";
 import type { HelpArticle } from "../types";
 
 export const accountArticles: HelpArticle[] = [
@@ -239,8 +240,8 @@ export const accountArticles: HelpArticle[] = [
     order: 6,
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/notifications" }],
-    keywords: ["bell", "inbox", "alerts", "email", "updates", "milestone"],
-    updated: "2026.11.21",
+    keywords: ["bell", "inbox", "alerts", "email", "updates", "milestone", "rewards", "points"],
+    updated: "2026.12.25",
     related: ["shipment-statuses", "shipping-labels"],
     blocks: [
       {
@@ -255,6 +256,9 @@ export const accountArticles: HelpArticle[] = [
           "Progress of a door pickup, from collection to arrival at our hub.",
           "Your shipping label being ready to print.",
           "Messages our team sends you directly.",
+          ...(rewardsSwitchOn()
+            ? ["Reward points: points unlocking, points used, bonuses, tier changes and points about to expire. These are also emailed to your account's email address, with a weekly summary on Mondays."]
+            : []),
         ],
       },
       {

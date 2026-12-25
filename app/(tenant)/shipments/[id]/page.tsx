@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/utils/db";
@@ -22,6 +22,10 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { getShipmentTaxInvoiceAction } from "@/actions/invoices/taxInvoices.action";
+
+// Read by both the quick downloads at the top and the Documents section, so
+// one render asks for it once.
+const getShipmentTaxInvoice = cache(getShipmentTaxInvoiceAction);
 import { PackageBoxList } from "@/components/booking/PackageBoxList";
 import {
   ShipmentHistory,
@@ -35,6 +39,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { waybillOutlook } from "@/lib/booking/carrierBookingStall";
+import { waybillHelpDedupeKey } from "@/lib/booking/waybillHelp";
+import { WaybillDelayedNotice } from "@/components/shipments/WaybillDelayedNotice";
 import { brandServiceName } from "@/lib/branding/serviceName";
 import { STATUS_CONFIG } from "@/utils/statusConfigColors";
 import {
@@ -49,6 +56,7 @@ import { formatEnumLabel } from "@/utils/helpers";
 import { SHIPMENT_TYPE_INFO, shipmentTypeLabel } from "@/lib/booking/cargo";
 import {
   HeaderSkeleton,
+  QuickDownloadsSkeleton,
   StatusSkeleton,
   FirstMileSkeleton,
   AddressesSkeleton,
@@ -128,6 +136,10 @@ async function getShipment(id: string, orgId: string) {
       intlCarrierName: true,
       intlLabelDocumentId: true,
       quotedTotal: true,
+      pointsRedeemed: true,
+      couponDiscount: true,
+      coupon: { select: { code: true, title: true } },
+      netPayable: true,
       currency: true,
       markupPercentApplied: true,
       chargesSnapshot: true,
@@ -1003,6 +1015,38 @@ async function PricingSection({
                 {formatMoney(s.quotedTotal, s.currency, { fallback: "Not set" })}
               </dd>
             </div>
+
+            {/* Coupon and reward points used on this booking, and what the
+                customer pays after them, wallet or hub. The total above stays
+                the service price. */}
+            {s.netPayable !== null && (s.pointsRedeemed || Number(s.couponDiscount ?? 0) > 0) ? (
+              <>
+                {Number(s.couponDiscount ?? 0) > 0 && (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground">
+                      {s.coupon?.code ? `Coupon (${s.coupon.code})` : s.coupon?.title ?? "Coupon"}
+                    </dt>
+                    <dd className="text-sm tabular-nums text-foreground">
+                      −{formatMoney(s.couponDiscount, s.currency)}
+                    </dd>
+                  </div>
+                )}
+                {s.pointsRedeemed ? (
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-sm text-muted-foreground">Reward points used</dt>
+                  <dd className="text-sm tabular-nums text-foreground">
+                    −{formatMoney(s.pointsRedeemed, s.currency)}
+                  </dd>
+                </div>
+                ) : null}
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-sm font-medium text-foreground">You pay</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-foreground">
+                    {formatMoney(s.netPayable, s.currency)}
+                  </dd>
+                </div>
+              </>
+            ) : null}
           </dl>
         </div>
       </details>
@@ -1114,13 +1158,104 @@ function PendingNote({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * The carrier's waybill label, from whichever mode applies. Shared by the quick
+ * downloads and the Documents section so the two can never offer different files.
+ */
+function carrierLabelDoc(s: Awaited<ShipmentPromise>) {
+  const id = s.mode === "DOMESTIC" ? s.domesticLabelDocumentId : s.intlLabelDocumentId;
+  return id ? (s.documents.find((d) => d.id === id) ?? null) : null;
+}
+
+/**
+ * The label the top "Download label" button hands out: Arena's own rendering
+ * of the waybill (lib/labels/awb) whenever one was generated, otherwise the
+ * carrier's. Both carry the same AWB barcode, so either scans; ours is the one
+ * we want customers printing. Read off arenaLabelDocumentId for any mode, so a
+ * mode that starts generating it later is picked up with no change here.
+ */
+function preferredLabelDoc(s: Awaited<ShipmentPromise>) {
+  const arena = s.arenaLabelDocumentId
+    ? (s.documents.find((d) => d.id === s.arenaLabelDocumentId) ?? null)
+    : null;
+  return arena ?? carrierLabelDoc(s);
+}
+
+/**
+ * The two files a customer comes back for, at the top of the page so they need
+ * no scrolling: the shipping label and Arena's tax invoice. Always two buttons,
+ * disabled until the file exists, so nothing moves when they become ready. The
+ * full detail (delays, the second label, supporting files) stays in Documents.
+ */
+async function QuickDownloads({
+  shipmentPromise,
+}: {
+  shipmentPromise: ShipmentPromise;
+}) {
+  const s = await shipmentPromise;
+  const invoice = await getShipmentTaxInvoice(s.id);
+  const label = preferredLabelDoc(s);
+  const invoiceReady =
+    !!invoice && invoice.generationStatus === "READY" && !!invoice.fileUrl;
+
+  return (
+    <div className="flex items-center gap-2">
+      <QuickDownloadButton
+        href={label?.fileUrl ?? null}
+        fileName={label?.fileName}
+        icon={Printer}
+        ready="Download label"
+        pending="Label pending"
+      />
+      <QuickDownloadButton
+        href={invoiceReady ? (invoice.fileUrl as string) : null}
+        fileName={invoice?.fileName}
+        icon={Receipt}
+        ready="Download invoice"
+        pending="Invoice pending"
+      />
+    </div>
+  );
+}
+
+function QuickDownloadButton({
+  href,
+  fileName,
+  icon: Icon,
+  ready,
+  pending,
+}: {
+  href: string | null;
+  fileName?: string | null;
+  icon: React.ComponentType<{ className?: string }>;
+  ready: string;
+  pending: string;
+}) {
+  if (!href) {
+    return (
+      <Button variant="outline" size="sm" disabled>
+        <Icon className="mr-1.5 h-4 w-4" />
+        {pending}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a href={href} target="_blank" rel="noopener noreferrer" download={fileName ?? undefined}>
+        <Icon className="mr-1.5 h-4 w-4" />
+        {ready}
+      </a>
+    </Button>
+  );
+}
+
 async function DocumentsSection({
   shipmentPromise,
 }: {
   shipmentPromise: ShipmentPromise;
 }) {
   const s = await shipmentPromise;
-  const invoice = await getShipmentTaxInvoiceAction(s.id);
+  const invoice = await getShipmentTaxInvoice(s.id);
 
   // Domestic and international both produce a waybill we booked, so the label
   // group is resolved from whichever of the two applies rather than being
@@ -1162,6 +1297,25 @@ async function DocumentsSection({
   // Legacy rows, and exports placed by hand before automatic booking existed,
   // sit at NOT_REQUIRED and show nothing rather than a promise we cannot keep.
   const showLabel = bookingStatus !== "NOT_REQUIRED";
+
+  // "Usually ready within a minute" stops being true once the booking failed
+  // or has been silent past the stall window; then the customer is told how to
+  // reach a person instead. See lib/booking/carrierBookingStall.ts.
+  const outlook = waybillOutlook({
+    status: bookingStatus,
+    hasLabel: Boolean(labelDoc),
+    since: s.bookedAt ?? s.createdAt,
+    lastActivity: s.updatedAt,
+  });
+  const labelDelayed = showLabel && outlook === "delayed";
+  const helpAlreadyRequested = labelDelayed
+    ? Boolean(
+        await prisma.notification.findFirst({
+          where: { dedupeKey: waybillHelpDedupeKey(s.id) },
+          select: { id: true },
+        }),
+      )
+    : false;
 
   const invoiceReady =
     !!invoice && invoice.generationStatus === "READY" && !!invoice.fileUrl;
@@ -1214,11 +1368,8 @@ async function DocumentsSection({
                       href={labelDoc.fileUrl}
                       fileName={labelDoc.fileName}
                     />
-                  ) : bookingStatus === "FAILED" ? (
-                    <PendingNote>
-                      Our team is arranging this. Your booking and payment are
-                      safe.
-                    </PendingNote>
+                  ) : labelDelayed ? (
+                    <PendingNote>Delayed</PendingNote>
                   ) : (
                     <PendingNote>
                       Usually ready within a minute of booking.
@@ -1226,6 +1377,14 @@ async function DocumentsSection({
                   )
                 }
               />
+
+              {labelDelayed && (
+                <WaybillDelayedNotice
+                  shipmentId={s.id}
+                  shipmentNumber={s.shipmentNumber}
+                  alreadyReported={helpAlreadyRequested}
+                />
+              )}
 
               {/* Arena's own rendering of the same waybill. Only ever shown
                   once it exists: a customer waiting on a label should be
@@ -1504,13 +1663,18 @@ export default async function ShipmentDetailPage({
       <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-5xl px-6 py-8 sm:px-8 sm:py-10">
           {/* ── Back nav — static, never blocked ── */}
-          <Link
-            href="/shipments"
-            className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-            All shipments
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href="/shipments"
+              className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+              All shipments
+            </Link>
+            <Suspense fallback={<QuickDownloadsSkeleton />}>
+              <QuickDownloads shipmentPromise={shipmentPromise} />
+            </Suspense>
+          </div>
 
           <div className="mt-8 space-y-12">
             <Suspense fallback={<HeaderSkeleton />}>

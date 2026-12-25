@@ -12,7 +12,8 @@
  * thousands of generated inputs, and the generator refuses to issue an invoice
  * if buildInvoiceMoney reports them broken.
  *
- *   I1. total === the authoritative amount debited from the wallet, exactly.
+ *   I1. total === the authoritative amount debited from the wallet, exactly
+ *       (net of any discount: see "Discounts" below).
  *   I2. sum(line.taxableValue) === taxableValue, exactly.
  *   I3. taxableValue + totalTax === total, exactly.
  *   I4. cgst + sgst + igst === totalTax, exactly.
@@ -37,6 +38,17 @@
  * from it and then reconciled back to it. The residual is absorbed into the
  * largest line, where a few paise on a five-figure freight charge is invisible,
  * rather than shown as a "round off" line that reads like a bug to a customer.
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * ── DISCOUNTS (rewardsSystem.md section 11) ─────────────────────────────────
+ * Reward points are a discount known before supply, printed on the invoice, so
+ * they lower the taxable value and GST is charged on what is left. They are
+ * printed as their own negative line under the charges, at the same rate and
+ * SAC, rather than shaved off each charge: every line on a booking invoice
+ * carries one rate, so one negative line lowers taxable value exactly as a pro
+ * rata cut would, and the customer can see the discount instead of having to
+ * infer it. The charge lines add up to the gross (total + discounts), the
+ * discount lines take it back down, and I1 to I5 hold over all of them.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Everything is computed in integer PAISE. Rupee floats accumulate error in
@@ -80,6 +92,12 @@ export interface InvoiceMoneyInput {
   /** Door pickup, priced and stored separately from the freight snapshot. */
   firstMileCharge?: number | null;
   firstMileLabel?: string | null;
+  /**
+   * Taken off before supply, tax inclusive, positive rupees. totalCharged is
+   * already net of these; the charge lines are reconciled to
+   * totalCharged + sum(discounts).
+   */
+  discounts?: Array<{ description: string; amount: number }>;
   mode: ShipmentMode;
   sellerStateCode: string;
   placeOfSupplyCode: string;
@@ -104,6 +122,8 @@ export interface InvoiceLineItem {
   igstAmount: number;
   /** taxableValue + this line's tax. */
   lineTotal: number;
+  /** Set on discount lines, whose amounts are all negative. */
+  kind?: "DISCOUNT";
 }
 
 export interface InvoiceMoney {
@@ -118,6 +138,8 @@ export interface InvoiceMoney {
   isIntraState: boolean;
   taxNote?: string;
   sacCode: string;
+  /** Sum of the discount lines, tax inclusive, as a positive figure. 0 when none. */
+  discountTotal: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +250,13 @@ export function buildInvoiceMoney(
   // nothing but a tax line) still has to produce a valid invoice, so it falls
   // back to a single line carrying the whole total.
 
-  const grossLines = reconcileToTotal(merged, totalPaise, input.mode);
+  const discountParts = (input.discounts ?? [])
+    .map((d) => ({ description: d.description, paise: toPaise(Number(d.amount)) }))
+    .filter((d) => d.paise > 0);
+  const discountPaise = discountParts.reduce((a, d) => a + d.paise, 0);
+  const grossPaise = totalPaise + discountPaise;
+
+  const grossLines = reconcileToTotal(merged, grossPaise, input.mode);
 
   // ── 3. Split each gross line into taxable value and tax ──────────────────
   //
@@ -237,15 +265,24 @@ export function buildInvoiceMoney(
   // values back to the invoice's taxable value, so I2 holds by construction
   // rather than by luck.
 
-  const totalTaxablePaise =
-    ratePercent > 0
-      ? Math.round((totalPaise * 100) / (100 + ratePercent))
-      : totalPaise;
+  const taxableOf = (paise: number) =>
+    ratePercent > 0 ? Math.round((paise * 100) / (100 + ratePercent)) : paise;
+
+  const totalTaxablePaise = taxableOf(totalPaise);
   const totalTaxPaise = totalPaise - totalTaxablePaise;
+
+  // With a discount, the charge lines carry the gross taxable value and the
+  // discount lines carry the difference down to the net, so the two sets sum
+  // to totalTaxablePaise exactly.
+  const grossTaxablePaise = discountPaise > 0 ? taxableOf(grossPaise) : totalTaxablePaise;
 
   const lineTaxable = splitProportionally(
     grossLines.map((l) => l.paise),
-    totalTaxablePaise,
+    grossTaxablePaise,
+  );
+  const discountTaxable = splitProportionally(
+    discountParts.map((d) => d.paise),
+    grossTaxablePaise - totalTaxablePaise,
   );
 
   // Per-line tax is the line's own remainder, so line taxable + line tax always
@@ -265,6 +302,23 @@ export function buildInvoiceMoney(
       igstAmount: toRupees(intraState ? 0 : lineTax),
       lineTotal: toRupees(line.paise),
     };
+  });
+
+  discountParts.forEach((d, i) => {
+    const taxable = discountTaxable[i];
+    const lineTax = d.paise - taxable;
+    lineItems.push({
+      description: d.description,
+      sacCode: treatment.sacCode,
+      quantity: 1,
+      taxableValue: toRupees(-taxable),
+      ratePercent,
+      cgstAmount: toRupees(intraState ? -halfDown(lineTax) : 0),
+      sgstAmount: toRupees(intraState ? -halfUp(lineTax) : 0),
+      igstAmount: toRupees(intraState ? 0 : -lineTax),
+      lineTotal: toRupees(-d.paise),
+      kind: "DISCOUNT",
+    });
   });
 
   // ── 4. Invoice-level tax heads ──────────────────────────────────────────
@@ -290,6 +344,7 @@ export function buildInvoiceMoney(
     isIntraState: intraState,
     taxNote: ratePercent === 0 ? treatment.note : undefined,
     sacCode: treatment.sacCode,
+    discountTotal: toRupees(discountPaise),
   };
 }
 
@@ -466,8 +521,18 @@ export function verifyInvoiceMoney(
     };
   }
 
-  if (money.lineItems.length === 0) {
-    return { ok: false, problem: "invoice has no line items" };
+  if (!money.lineItems.some((l) => l.kind !== "DISCOUNT" && p(l.taxableValue) > 0)) {
+    return { ok: false, problem: "invoice has no charge lines" };
+  }
+
+  const discountSum = money.lineItems
+    .filter((l) => l.kind === "DISCOUNT")
+    .reduce((a, l) => a - p(l.lineTotal), 0);
+  if (discountSum !== p(money.discountTotal ?? 0)) {
+    return {
+      ok: false,
+      problem: `discount lines sum to ${toRupees(discountSum)}, expected ${money.discountTotal}`,
+    };
   }
 
   return { ok: true };

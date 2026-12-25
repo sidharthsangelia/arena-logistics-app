@@ -6,9 +6,11 @@ import {
   WalletActivityCard,
   WalletBalanceCard,
   WalletBalanceSkeleton,
+  WalletPageTabs,
   WalletTransactionsSkeleton,
 } from "@/components/wallet/WalletPageParts";
 import { WALLET_HISTORY_RANGE_DAYS } from "@/lib/wallet/historyRange";
+import { rewardsEnabled } from "@/lib/rewards/flags";
 
 /**
  * Covers the wallet page's chunk arriving. Built from the page's own card shells
@@ -23,6 +25,8 @@ import { WALLET_HISTORY_RANGE_DAYS } from "@/lib/wallet/historyRange";
 export default function WalletLoading() {
   return (
     <div className="mx-auto max-w-3xl py-8 space-y-6" aria-busy="true">
+      {/* The page opens on the Wallet tab, so that is the one drawn here. */}
+      {rewardsEnabled() && <WalletPageTabs value="wallet" />}
       <WalletBalanceCard
         amount={<WalletBalanceSkeleton />}
         actions={

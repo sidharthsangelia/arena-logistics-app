@@ -31,7 +31,14 @@
  *   7. Create Shipment (status PENDING_PAYMENT) + nested PackageItems
  *   8. Create ShipmentDocuments for whatever files were uploaded
  *   9. Create ShipmentStatusEvent (DRAFT → PENDING_PAYMENT)
- *  10. Atomically debit the Wallet for service.price — throws
+ *  9a. Use the coupon, if one was chosen: the coupon's row is locked by a
+ *      conditional count increment and every rule re-checked
+ *      (lib/rewards/couponLedger.ts). A refusal throws CouponApplyError.
+ *  9b. Spend reward points, if asked: limits re-checked on server-read numbers,
+ *      balance taken with a conditional update (lib/rewards/ledger.ts). A
+ *      refusal throws PointsRedemptionError and rolls back everything.
+ *  10. Atomically debit the Wallet for the net payable (service + first mile
+ *      − coupon − points) — throws
  *      InsufficientFundsError if short, which rolls back EVERYTHING above
  *      (address rows, shipment, packages, invoice doc, status event) via
  *      the transaction. No orphaned PENDING_PAYMENT shipment is ever left
@@ -47,7 +54,7 @@
  */
 
 import * as Sentry from "@sentry/nextjs";
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/utils/db";
 
 import {
@@ -81,6 +88,7 @@ import {
   EWAY_BILL_THRESHOLD,
   domesticDocLabels,
   isCompanyParty,
+  domesticDocRequirement,
   missingDomesticDocs,
   needsEwayBillNumber,
   normaliseEwayBillNumber,
@@ -110,6 +118,24 @@ import {
 } from "@/lib/invoices/tax/build";
 import { after } from "next/server";
 import { notifyBookingPlaced } from "@/lib/notifications/emit";
+import { getRewardsConfig } from "@/lib/rewards/liveConfig";
+import { notifyPointsRedeemed } from "@/lib/rewards/notify";
+import {
+  planBookingEarn,
+  unlockTopUpBonuses,
+  PointsRedemptionError,
+  redeemPointsForBooking,
+  writeBookingEarn,
+} from "@/lib/rewards/ledger";
+import { rewardsCouponsActiveFor, rewardsRedemptionActiveFor } from "@/lib/rewards/flags";
+import {
+  applyCouponForBooking,
+  CouponApplyError,
+  planCoupon,
+  type CouponPlan,
+} from "@/lib/rewards/couponLedger";
+import { destinationIso, type CouponBookingFacts } from "@/lib/rewards/coupons";
+import { taxTreatmentFor } from "@/lib/invoices/tax/config";
 
 // ---------------------------------------------------------------------------
 // Public return type — fully JSON-serialisable
@@ -127,6 +153,12 @@ export type CreateShipmentResult =
        * different copy in this case.
        */
       paymentDeferred: boolean;
+      /**
+       * For the confirmation screen (section 18.2): points this booking earns
+       * (pending until delivery), points spent and the coupon taken off. Null
+       * or 0 when rewards are off or nothing applied.
+       */
+      rewards?: { pointsEarned: number | null; pointsUsed: number; couponDiscount: number; payAtHub: boolean };
     }
   | {
       success: false;
@@ -134,6 +166,18 @@ export type CreateShipmentResult =
       message: string;
       /** Field-path → message, fed back into RHF */
       fieldErrors?: Record<string, string>;
+      /**
+       * Set when the points asked for could not be spent: the balance moved,
+       * or the booking no longer allows that many. Nothing was charged; the
+       * review step should refresh what it offers.
+       */
+      pointsRejected?: boolean;
+      /**
+       * Set when the coupon could not be used: it changed, ran out, or no
+       * longer fits this booking. Nothing was charged; the review step should
+       * drop it and refresh its offers.
+       */
+      couponRejected?: boolean;
       /**
        * Set only when the booking failed because the wallet balance was
        * too low. The UI should show a top-up prompt (prefilled with
@@ -163,8 +207,10 @@ class AuthError extends Error {
 
 async function resolveOrg(): Promise<{
   dbOrgId: string;
+  clerkOrgId: string;
   markupPercent: Decimal;
   skipPayment: boolean;
+  isBusinessAssociate: boolean;
   userId: string;
 }> {
   const { userId, orgId: clerkOrgId } = await auth();
@@ -172,14 +218,16 @@ async function resolveOrg(): Promise<{
 
   const org = await prisma.org.findUnique({
     where: { clerkOrgId },
-    select: { id: true, markupPercent: true, skipPayment: true },
+    select: { id: true, markupPercent: true, skipPayment: true, isBusinessAssociate: true },
   });
   if (!org) throw new AuthError("ORG_NOT_FOUND");
 
   return {
     dbOrgId: org.id,
+    clerkOrgId,
     markupPercent: org.markupPercent,
     skipPayment: org.skipPayment,
+    isBusinessAssociate: org.isBusinessAssociate,
     userId,
   };
 }
@@ -317,9 +365,16 @@ function preflight(data: BookingFormData): PreflightResult {
     // than trusting that the form asked for the right things: which documents
     // apply is a function of the company-name fields and the declared value,
     // and all three arrive in the same payload a browser could have edited.
+    // Includes the invoice a chosen service demands of any sender (see
+    // serviceRequiresInvoice): without it the carrier refuses the booking after
+    // the customer has paid, so it is refused here, before.
     const missing = missingDomesticDocs(data);
     if (missing.length > 0) {
-      fieldErrors.domesticDocs = `Missing required documents: ${domesticDocLabels(missing)}.`;
+      const invoiceForService =
+        missing.includes("taxInvoice") && domesticDocRequirement(data).invoiceForService;
+      fieldErrors.domesticDocs = invoiceForService
+        ? "The shipping service you chose needs a copy of your invoice for these goods. Go back to Service to upload it, or choose another service."
+        : `Missing required documents: ${domesticDocLabels(missing)}.`;
     }
 
     // The e-way bill NUMBER, checked separately from the file. The courier takes
@@ -488,23 +543,43 @@ function buildPackageRow(box: CargoBox, currency: string) {
 // Main action
 // ---------------------------------------------------------------------------
 
+export interface CreateShipmentOptions {
+  /**
+   * Reward points the customer chose to spend on the review step. Only an
+   * intent: the booking transaction re-checks every limit and the balance
+   * before any point moves (rewardsSystem.md section 8.2).
+   */
+  pointsToRedeem?: number;
+  /**
+   * The coupon chosen on the review step, and the rupees it showed off. The
+   * server works the discount out again and refuses the booking if it differs,
+   * rather than charge an amount the customer did not see.
+   */
+  coupon?: { couponId: string; code?: string | null; expectedDiscount: number } | null;
+}
+
 export async function createShipmentAction(
   data: BookingFormData,
+  options: CreateShipmentOptions = {},
 ): Promise<CreateShipmentResult> {
   return Sentry.withScope(async (scope) => {
     scope.setTag("action", "createShipment");
 
     // ── 1. Auth ───────────────────────────────────────────────────────────
     let dbOrgId: string;
+    let clerkOrgId: string;
     let markupPercent: Decimal;
     let skipPayment: boolean;
+    let isBusinessAssociate: boolean;
     let userId: string;
 
     try {
       const resolved = await resolveOrg();
       dbOrgId = resolved.dbOrgId;
+      clerkOrgId = resolved.clerkOrgId;
       markupPercent = resolved.markupPercent;
       skipPayment = resolved.skipPayment;
+      isBusinessAssociate = resolved.isBusinessAssociate;
       userId = resolved.userId;
       scope.setUser({ id: userId });
       scope.setTag("orgId", dbOrgId);
@@ -558,6 +633,68 @@ export async function createShipmentAction(
     // into). Both prices already have the org markup applied by their rate
     // actions, so this is a straight sum.
     const chargeTotal = servicePrice + firstMileCharge;
+
+    // Reward points asked for on the review step. Validated as a whole,
+    // non-negative number here; whether this booking and balance allow it is
+    // decided inside the transaction, against the balance as it is then.
+    const pointsRequested = Number(options.pointsToRedeem ?? 0);
+    if (!Number.isInteger(pointsRequested) || pointsRequested < 0) {
+      return { success: false, message: "The points amount is not valid.", pointsRejected: true };
+    }
+    const modeValue = isDomestic ? ShipmentMode.DOMESTIC : ShipmentMode.INTERNATIONAL;
+    const gstRatePercent = taxTreatmentFor(modeValue).ratePercent;
+
+    // The coupon (rewardsSystem.md section 9). Checked in full before anything
+    // is written, so a refusal costs nothing and the reward plan below can use
+    // a bonus points coupon's boost. The transaction checks it all again.
+    // The live program numbers (lib/rewards/liveConfig.ts), read once so the
+    // coupon, the points limits and the ledger rows all use the same set.
+    const rewardsConfig = await getRewardsConfig();
+    const couponBooking: CouponBookingFacts = {
+      mode: isDomestic ? "DOMESTIC" : "INTERNATIONAL",
+      destinationCountry: isDomestic ? null : destinationIso(data.consignee?.country),
+      grossTotal: chargeTotal,
+      markupPercent: Number(markupPercent),
+      gstRatePercent,
+      maxDiscountShareOfMarkup: rewardsConfig.redeem.maxDiscountShareOfMarkup,
+    };
+    let couponPlan: CouponPlan | null = null;
+    if (options.coupon) {
+      if (!rewardsCouponsActiveFor({ id: dbOrgId, clerkOrgId })) {
+        return {
+          success: false,
+          message: "Coupons can't be used on bookings right now. Remove it and book again.",
+          couponRejected: true,
+        };
+      }
+      try {
+        couponPlan = await planCoupon(
+          { id: dbOrgId, isBusinessAssociate },
+          { couponId: String(options.coupon.couponId), code: options.coupon.code ?? null },
+          couponBooking,
+        );
+      } catch (err) {
+        if (err instanceof CouponApplyError) {
+          return { success: false, message: err.message, couponRejected: true };
+        }
+        Sentry.captureException(err, { tags: { step: "planCoupon" } });
+        return { success: false, message: "We couldn't check that coupon. Please try again.", couponRejected: true };
+      }
+      if (couponPlan.discount !== Number(options.coupon.expectedDiscount)) {
+        return {
+          success: false,
+          message: "This offer changed while you were booking. Check the new amount and book again.",
+          couponRejected: true,
+        };
+      }
+    }
+    const couponDiscount = couponPlan?.discount ?? 0;
+
+    // Every rupee asked for is taken off or the booking is refused, so the net
+    // payable can be fixed now. Never below zero: the caps keep discounts to a
+    // fraction of the booking, but the arithmetic should not depend on that.
+    const discountTotal = couponDiscount + pointsRequested;
+    const payable = Math.max(0, Math.round((chargeTotal - discountTotal) * 100) / 100);
 
     // ── 3. KYC check ─────────────────────────────────────────────────────
     Sentry.addBreadcrumb({ message: "KYC document check", level: "info" });
@@ -618,6 +755,52 @@ export async function createShipmentAction(
         bookingForClient?.companyName ||
         data.consignor.contactName ||
         "").trim() || null;
+
+    // Reward points (rewardsSystem.md sections 4 and 6). Worked out before the
+    // transaction opens, from the same charge lines the invoice will print, and
+    // frozen onto the shipment. Null when the program is off or this org is
+    // excluded, in which case no reward column or ledger row is written.
+    // planBookingEarn never throws: a bad snapshot costs the points, not the
+    // booking.
+    const rewardPlan = await planBookingEarn({
+      org: { id: dbOrgId, clerkOrgId, isBusinessAssociate },
+      mode: isDomestic ? ShipmentMode.DOMESTIC : ShipmentMode.INTERNATIONAL,
+      serviceTotal: servicePrice,
+      charges: (service as { charges?: unknown }).charges,
+      firstMileCharge: pickupIncluded ? firstMileCharge : 0,
+      payAtHub: skipPayment,
+      // Points are earned on what is actually paid (section 10.1, step 6).
+      discountTotal,
+      boost:
+        couponPlan?.rule.type === "BONUS_POINTS"
+          ? { multiplier: couponPlan.rule.bonusMultiplier, flatPoints: couponPlan.rule.bonusFlatPoints }
+          : null,
+    });
+
+    // Spending points: the switch, then this org. Checked before the
+    // transaction so a refused request costs nothing.
+    if (pointsRequested > 0 && !rewardsRedemptionActiveFor({ id: dbOrgId, clerkOrgId })) {
+      return {
+        success: false,
+        message: "Points can't be used on bookings right now. Remove them and book again.",
+        pointsRejected: true,
+      };
+    }
+
+    // The member's name goes on the ledger row, so org admins can see who
+    // spent the points or used the coupon (D12). Only fetched when one is used.
+    let redeemerName: string | null = null;
+    if (pointsRequested > 0 || couponPlan) {
+      try {
+        const user = await currentUser();
+        redeemerName =
+          [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
+          user?.primaryEmailAddress?.emailAddress ||
+          null;
+      } catch {
+        redeemerName = null;
+      }
+    }
 
     let shipmentNumber: string;
 
@@ -830,6 +1013,21 @@ export async function createShipmentAction(
             // hub. The flag lets ops filter these "payment pending" bookings.
             paymentDeferred: skipPayment,
 
+            ...(rewardPlan
+              ? {
+                  rewardBaseAmount: new Decimal(rewardPlan.rewardBase.toFixed(2)),
+                  pointsEarned: rewardPlan.points,
+                }
+              : {}),
+
+            // Only when something comes off. Null keeps the old meaning: the
+            // customer pays quotedTotal plus firstMileCharge.
+            ...(pointsRequested > 0 ? { pointsRedeemed: pointsRequested } : {}),
+            ...(couponPlan
+              ? { couponId: couponPlan.rule.id, couponDiscount: new Decimal(couponDiscount.toFixed(2)) }
+              : {}),
+            ...(discountTotal > 0 ? { netPayable: new Decimal(payable.toFixed(2)) } : {}),
+
             packages: {
               create: data.boxes.map((box) => buildPackageRow(box, data.currency)),
             },
@@ -912,6 +1110,43 @@ export async function createShipmentAction(
         //     everything created above (addresses, shipment, packages, invoice
         //     doc, status event) automatically. No orphaned PENDING_PAYMENT
         //     row is ever left behind.
+        // 4f-ii. Reward points. Before the wallet, so the debit below is the
+        // net amount, and inside the transaction, so a refusal rolls the whole
+        // booking back. Throws PointsRedemptionError when the request no longer
+        // fits the balance or this booking's limits.
+        // 4f-i. The coupon first (section 10.1), so the points limits below
+        // take it out. Throws CouponApplyError when it no longer applies.
+        if (couponPlan) {
+          await applyCouponForBooking(tx, {
+            org: { id: dbOrgId, isBusinessAssociate },
+            shipmentId: shipment.id,
+            plan: couponPlan,
+            booking: couponBooking,
+            bonusPoints: rewardPlan?.boostPoints ?? 0,
+            userId,
+            userName: redeemerName,
+          });
+        }
+
+        if (pointsRequested > 0) {
+          await redeemPointsForBooking(tx, {
+            orgId: dbOrgId,
+            shipmentId: shipment.id,
+            requested: pointsRequested,
+            limits: {
+              grossTotal: chargeTotal,
+              mode: isDomestic ? "DOMESTIC" : "INTERNATIONAL",
+              markupPercent: Number(markupPercent),
+              gstRatePercent,
+              couponDiscount,
+              config: rewardsConfig.redeem,
+            },
+            userId,
+            userName: redeemerName,
+            configVersion: rewardsConfig.version,
+          });
+        }
+
         if (skipPayment) {
           Sentry.addBreadcrumb({
             message: `Payment deferred (skipPayment org) — booking ${shipmentNumber} without debit`,
@@ -919,10 +1154,10 @@ export async function createShipmentAction(
           });
         } else {
           Sentry.addBreadcrumb({
-            message: `Debiting wallet ₹${chargeTotal} (service ₹${servicePrice} + first-mile ₹${firstMileCharge}) for shipment ${shipmentNumber}`,
+            message: `Debiting wallet ₹${payable} (service ₹${servicePrice} + first-mile ₹${firstMileCharge} - coupon ${couponDiscount} - points ${pointsRequested}) for shipment ${shipmentNumber}`,
             level: "info",
           });
-          await debitWalletForShipment(tx, dbOrgId, chargeTotal, shipment.id);
+          await debitWalletForShipment(tx, dbOrgId, payable, shipment.id);
         }
 
         // 4h. Payment resolved — flip to BOOKED.
@@ -945,6 +1180,18 @@ export async function createShipmentAction(
             changedByType: "SYSTEM",
           },
         });
+
+        // 4h-ii. The booking's points, PENDING until delivery (and payment, for
+        // pay at hub). Inside the transaction so a booking and its earn always
+        // exist together. lib/rewards/ledger.ts owns everything after this.
+        if (rewardPlan) {
+          await writeBookingEarn(tx, {
+            orgId: dbOrgId,
+            shipmentId: shipment.id,
+            plan: rewardPlan,
+            couponId: couponPlan?.rule.id ?? null,
+          });
+        }
 
         // 4i. Stage the tax invoice.
         //
@@ -1107,11 +1354,36 @@ export async function createShipmentAction(
       // not also be waiting on a row being written for somebody else to read.
       after(() => notifyBookingPlaced(txResult.shipmentId));
 
+      // Org admins hear when a member spends points (D12), and a wallet debit
+      // may be what unlocks a pending top-up bonus (section 12.4). Both never
+      // throw, and nobody waits on them.
+      if (pointsRequested > 0) {
+        after(() =>
+          notifyPointsRedeemed({
+            orgId: dbOrgId,
+            redeemTxnId: txResult.shipmentId,
+            points: pointsRequested,
+            shipmentId: txResult.shipmentId,
+            shipmentNumber: txResult.shipmentNumber,
+            byName: redeemerName,
+          }),
+        );
+      }
+      if (rewardPlan && !skipPayment) after(() => unlockTopUpBonuses(dbOrgId));
+
       return {
         success: true,
         shipmentId: txResult.shipmentId,
         shipmentNumber: txResult.shipmentNumber,
         paymentDeferred: skipPayment,
+        rewards: rewardPlan || pointsRequested > 0 || couponDiscount > 0
+          ? {
+              pointsEarned: rewardPlan?.points ?? null,
+              pointsUsed: pointsRequested,
+              couponDiscount,
+              payAtHub: skipPayment,
+            }
+          : undefined,
       };
     } catch (err) {
       // Insufficient wallet balance — not a bug, not reported to Sentry.
@@ -1126,6 +1398,14 @@ export async function createShipmentAction(
             "Shipment numbering is not configured correctly. Please contact support.",
         };
       }
+      if (err instanceof CouponApplyError) {
+        Sentry.addBreadcrumb({ message: `Coupon refused: ${err.message}`, level: "info" });
+        return { success: false, message: err.message, couponRejected: true };
+      }
+      if (err instanceof PointsRedemptionError) {
+        Sentry.addBreadcrumb({ message: `Points refused: ${err.message}`, level: "info" });
+        return { success: false, message: err.message, pointsRejected: true };
+      }
       if (err instanceof InsufficientFundsError) {
         Sentry.addBreadcrumb({
           message: `Insufficient funds — short by ₹${err.shortfallRupees.toFixed(2)}`,
@@ -1137,7 +1417,7 @@ export async function createShipmentAction(
           insufficientFunds: {
             shortfallRupees: Math.ceil(err.shortfallRupees),
             availableRupees: err.availableRupees,
-            requiredRupees: chargeTotal,
+            requiredRupees: payable,
           },
         };
       }

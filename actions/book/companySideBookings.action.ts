@@ -11,6 +11,9 @@ import {
   type ShipmentEmailResult,
 } from "@/lib/email/shipment/send";
 import { notifyShipmentStatusChanged } from "@/lib/notifications/emit";
+import { syncShipmentRewards } from "@/lib/rewards/ledger";
+import { inngest, shipmentCancelled } from "@/lib/inngest/client";
+import { creditNotesEnabled } from "@/lib/invoices/tax/config";
 import {
   type UpdateFirstMileInput,
   type UpdateFirstMileResult,
@@ -60,7 +63,7 @@ export async function updateShipmentStatus(
 
     const current = await prisma.shipment.findUnique({
       where: { id: shipmentId },
-      select: { status: true },
+      select: { status: true, orgId: true },
     });
 
     if (!current) return { success: false, message: "Shipment not found." };
@@ -111,6 +114,17 @@ export async function updateShipmentStatus(
     // back; it is a record for somebody else, and nobody should wait on it.
     if (newStatus !== current.status) {
       after(() => notifyShipmentStatusChanged(shipmentId, newStatus));
+      // Unlock points on delivery, void them on cancellation. Never throws.
+      after(() => syncShipmentRewards(shipmentId));
+      // A credit note follows a day later if it is still cancelled then.
+      if (newStatus === ShipmentStatus.CANCELLED && creditNotesEnabled()) {
+        after(() =>
+          inngest
+            .send(shipmentCancelled.create({ shipmentId, orgId: current.orgId }))
+            .then(() => undefined)
+            .catch((error) => Sentry.captureException(error, { tags: { location: "updateShipmentStatus.creditNote" } })),
+        );
+      }
     }
 
     return { success: true, emailed, emailAudience };

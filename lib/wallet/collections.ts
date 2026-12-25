@@ -54,6 +54,21 @@ export function deriveCollectionStatus(params: {
   return "PART_PAID";
 }
 
+/**
+ * What a pay at hub booking should collect: Shipment.netPayable when reward
+ * points came off it, otherwise quotedTotal, as it always was. The one place
+ * this choice is made, so every queue, card and status agrees.
+ */
+export function collectionDue(s: {
+  quotedTotal: { toString(): string } | number | null;
+  netPayable?: { toString(): string } | number | null;
+}): number | null {
+  const pick = s.netPayable ?? s.quotedTotal;
+  if (pick == null) return null;
+  const n = typeof pick === "number" ? pick : Number(pick.toString());
+  return Number.isFinite(n) ? n : null;
+}
+
 /** What is still owed, floored at zero. */
 export function amountOwed(quotedTotal: number | null, collected: number): number {
   return Math.max(0, (quotedTotal ?? 0) - collected);

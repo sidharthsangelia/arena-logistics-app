@@ -28,6 +28,7 @@ import {
   TableProperties,
   Plane,
   Truck,
+  Ticket,
   Users,
   ChevronsUpDown,
   User,
@@ -355,6 +356,12 @@ const NAV_CONFIGS: Record<string, NavConfig> = {
             description: "Everyone you raise invoices to",
           },
           {
+            title: "Rewards",
+            href: "/rewards",
+            icon: Ticket,
+            description: "Points owed, settings, campaigns and coupons",
+          },
+          {
             title: "Notices",
             href: "/notices",
             icon: Megaphone,
@@ -403,7 +410,7 @@ const STANDARD_HIDDEN_HREFS = new Set(["/clients", "/quotes"]);
 
 // Arena nav visibility by role. Anything to do with Arena's own money is for
 // admins only, so ops members do not see the link at all.
-const ARENA_ADMIN_ONLY_HREFS = new Set(["/wallets"]);
+const ARENA_ADMIN_ONLY_HREFS = new Set(["/wallets", "/rewards"]);
 
 /**
  * The nav sections this viewer may see. Shared with the Cmd+K palette, which

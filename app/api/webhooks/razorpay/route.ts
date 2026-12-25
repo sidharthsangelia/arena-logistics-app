@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { paiseToRupees } from "@/utils/wallet/money";
 import { prisma } from "@/utils/db";
+import { grantTopUpBonus } from "@/lib/rewards/ledger";
 import { invalidateWalletBalance } from "@/lib/wallet/queries";
 import { notifyTopUpFailed } from "@/lib/notifications/emit";
  
@@ -95,6 +96,7 @@ async function handlePaymentCaptured(event: any) {
   // outside the transaction and only when a balance actually moved. The
   // idempotency guard makes this null on a duplicate delivery.
   let creditedOrgId: string | null = null;
+  let creditedTxnId: string | null = null;
 
   await prisma.$transaction(async (tx) => {
     const txn = await tx.walletTransaction.findFirst({
@@ -140,11 +142,17 @@ async function handlePaymentCaptured(event: any) {
     });
 
     creditedOrgId = txn.wallet.orgId;
+    creditedTxnId = txn.id;
   });
 
   // The header wallet chip caches the balance with no expiry, so a top-up is
   // only reflected once this runs. See the CONTRACT note in lib/wallet/queries.ts.
   if (creditedOrgId) invalidateWalletBalance(creditedOrgId);
+
+  // The rewards top-up bonus (rewardsSystem.md 12.4). Only when a balance
+  // actually moved, so a redelivered webhook never grants twice (the bonus is
+  // also keyed on the transaction). Never throws.
+  if (creditedTxnId) await grantTopUpBonus(creditedTxnId);
 }
 
 async function handlePaymentFailed(event: any) {

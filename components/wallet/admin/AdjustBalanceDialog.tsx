@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,6 +85,9 @@ function AdjustForm({
   const [amountText, setAmountText] = useState("");
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
+  // Only a credit can be a customer payment. Marks it for the rewards top-up
+  // bonus (rewardsSystem.md 12.4); a correction must never earn one.
+  const [customerPayment, setCustomerPayment] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amount = Number(amountText);
@@ -132,6 +136,7 @@ function AdjustForm({
         amount,
         reason: reason.trim(),
         reference: reference.trim() || null,
+        customerPayment: direction === "credit" && customerPayment,
       });
 
       if (!result.ok) {
@@ -326,6 +331,21 @@ function AdjustForm({
             onChange={(e) => setReference(e.target.value)}
           />
         </div>
+
+        {direction === "credit" && (
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="adjust-customer-payment"
+              checked={customerPayment}
+              onCheckedChange={(v) => setCustomerPayment(v === true)}
+              className="mt-0.5"
+            />
+            <Label htmlFor="adjust-customer-payment" className="text-sm font-normal leading-snug">
+              This is money the customer paid us (NEFT, cheque). Leave unticked for a correction.
+              <span className="block text-xs text-muted-foreground">A customer payment can earn the rewards top-up bonus.</span>
+            </Label>
+          </div>
+        )}
 
         {wouldGoNegative && (
           <p className="flex items-start gap-1.5 text-sm text-amber-700">

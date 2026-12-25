@@ -8,8 +8,12 @@ import {
   Loader2,
   AlertTriangle,
   ExternalLink,
+  Gift,
+  Coins,
+  Ticket,
 } from "lucide-react";
 import { useForm, type Path } from "react-hook-form";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -37,7 +41,8 @@ import { isCompanyParty } from "@/lib/booking/domesticDocs";
 
 import ProgressSteps from "./ProgessSteps";
 import ModeStep from "./steps/ModeStep";
-import ReviewStep from "./steps/ReviewStep";
+import ReviewStep, { firstMileChargeOf } from "./steps/ReviewStep";
+import { computeCheckout, type CouponChoice } from "@/lib/rewards/checkout";
 import KycStep from "./steps/KycStep";
 import ServiceSelectionStep from "./steps/ServiceStep";
 import DomesticServiceStep from "./steps/DomesticServiceStep";
@@ -49,6 +54,9 @@ import ShipmentDetailsStep from "./steps/ShipmentDetailStep";
 import DomesticShipmentDetailStep from "./steps/DomesticShipmentDetailStep";
 import { TopUpModal } from "@/components/wallet/TopUpModal";
 import { notifyWalletChanged } from "@/utils/wallet/events";
+import { celebrate } from "@/lib/celebrate";
+import { CountUp } from "@/components/rewards/CountUp";
+import { cn } from "@/lib/utils";
 
 // Steps that are SELF-MANAGED rather than backed by react-hook-form: they hold
 // arrays and file metadata that are edited through updateFormData, not
@@ -100,23 +108,42 @@ const WALLET_STATUS_UNKNOWN: WalletStatus = {
 // Success screen
 // ---------------------------------------------------------------------------
 
+type BookingRewardsResult = { pointsEarned: number | null; pointsUsed: number; couponDiscount: number; payAtHub: boolean };
+
 function SuccessScreen({
   shipmentNumber,
   shipmentId,
   paymentDeferred,
+  rewards,
   onReset,
 }: {
   shipmentNumber: string;
   shipmentId: string;
   paymentDeferred: boolean;
+  /** Points earned (pending), points used and the coupon (rewardsSystem.md 18.2). */
+  rewards?: BookingRewardsResult;
   onReset: () => void;
 }) {
+  // One soft burst on arrival. The ref keeps it to one under StrictMode's
+  // double effects; a booking that saved or earned something pops a little more.
+  const fired = React.useRef(false);
+  const iconRef = React.useRef<HTMLDivElement>(null);
+  const rewarded = !!rewards && (!!rewards.pointsEarned || rewards.pointsUsed > 0 || rewards.couponDiscount > 0);
+  React.useEffect(() => {
+    if (fired.current) return;
+    fired.current = true;
+    celebrate(rewarded ? "pop" : "spark", iconRef.current);
+  }, [rewarded]);
+
   return (
     <div className="mx-auto max-w-xl py-20">
       <Card>
         <CardContent className="flex flex-col items-center py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-            <CheckCircle2 className="h-8 w-8 text-foreground" />
+          <div
+            ref={iconRef}
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/50 animate-in zoom-in-50 fade-in duration-500 dark:bg-emerald-950/40 dark:ring-emerald-950/20"
+          >
+            <CheckCircle2 className="h-8 w-8 text-emerald-600" />
           </div>
           <h2 className="mt-6 text-xl font-semibold">Your shipment is booked</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -138,6 +165,7 @@ function SuccessScreen({
               {shipmentNumber}
             </p>
           </div>
+          {rewards && <RewardsReceipt rewards={rewards} />}
           <div className="mt-6 flex gap-3">
             <Button variant="outline" asChild>
               <a href={`/shipments/${shipmentId}`}>
@@ -149,6 +177,60 @@ function SuccessScreen({
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * What the booking saved and earned, as a short receipt under the shipment
+ * number. Rows appear only for what happened; amounts count up from zero.
+ */
+function RewardsReceipt({ rewards }: { rewards: BookingRewardsResult }) {
+  const saved = rewards.couponDiscount + rewards.pointsUsed;
+  const rows = [
+    rewards.couponDiscount > 0 && { key: "coupon", icon: Ticket, label: "Coupon", value: rewards.couponDiscount, minus: true },
+    rewards.pointsUsed > 0 && { key: "points", icon: Gift, label: "Paid with points", value: rewards.pointsUsed, minus: true },
+  ].filter(Boolean) as { key: string; icon: typeof Gift; label: string; value: number; minus: boolean }[];
+  if (rows.length === 0 && !rewards.pointsEarned) return null;
+
+  return (
+    <div className="mt-5 w-full max-w-sm overflow-hidden rounded-lg border text-left text-sm animate-in fade-in slide-in-from-bottom-2 duration-500">
+      {rows.length > 0 && (
+        <div className="space-y-1.5 px-4 py-3">
+          {rows.map(({ key, icon: Icon, label, value }) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                −<CountUp value={value} from={0} />
+              </span>
+            </div>
+          ))}
+          {rows.length > 1 && (
+            <div className="flex items-center justify-between gap-3 border-t pt-1.5 font-medium text-foreground">
+              <span>You saved</span>
+              <CountUp value={saved} from={0} />
+            </div>
+          )}
+        </div>
+      )}
+      {rewards.pointsEarned ? (
+        <div className={cn("flex items-start gap-3 bg-amber-50/60 px-4 py-3 dark:bg-amber-950/20", rows.length > 0 && "border-t")}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
+            <Coins className="h-4 w-4 text-amber-600" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-medium text-foreground">
+              You earn <CountUp value={rewards.pointsEarned} from={0} /> in points
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {rewards.payAtHub ? "Unlocking once it is delivered and paid." : "Unlocking on delivery."}
+            </p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -210,6 +292,7 @@ export default function BookingWizard({
     shipmentId: string;
     shipmentNumber: string;
     paymentDeferred: boolean;
+    rewards?: BookingRewardsResult;
   } | null>(null);
 
   // Set only when createShipmentAction fails specifically because the
@@ -237,6 +320,18 @@ export default function BookingWizard({
   // can't be clobbered by the RHF merge in handleNext.
   const [declarationAccepted, setDeclarationAccepted] = React.useState(false);
 
+  // Reward points chosen on the Review step. Wizard state for the same reason
+  // as the declaration: chosen against the balance shown on that screen, so it
+  // never survives a resumed draft and is cleared whenever Review is re-entered.
+  const [pointsToRedeem, setPointsToRedeem] = React.useState(0);
+  // The coupon picked or typed on Review, and whether the customer removed the
+  // auto-applied offer. Kept when Review is re-entered: a coupon is a choice
+  // about the customer, not about the numbers on the screen, and it is checked
+  // against the booking again on every render.
+  const [chosenCoupon, setChosenCoupon] = React.useState<CouponChoice | null>(null);
+  const [autoCouponDismissed, setAutoCouponDismissed] = React.useState(false);
+  const router = useRouter();
+
   // Reported up by ReviewStep's WalletPaymentSummary. Drives whether the
   // "Pay & Place Booking" button is enabled on the last step.
   const [walletStatus, setWalletStatus] = React.useState<WalletStatus>(
@@ -252,6 +347,7 @@ export default function BookingWizard({
     if (currentStepKey === STEP_KEY.REVIEW) {
       setWalletStatus(WALLET_STATUS_UNKNOWN);
       setDeclarationAccepted(false);
+      setPointsToRedeem(0);
     }
   }, [currentStepKey]);
 
@@ -295,6 +391,25 @@ export default function BookingWizard({
   }, [currentStep]);
 
   // ── Submit ───────────────────────────────────────────────────────────────
+  // The review step's money: gross, coupon, points, net, points earned.
+  const reviewCheckout = React.useMemo(
+    () =>
+      formData.selectedService
+        ? computeCheckout({
+            mode: formData.mode === "DOMESTIC" ? "DOMESTIC" : "INTERNATIONAL",
+            consigneeCountry: formData.consignee?.country,
+            service: formData.selectedService,
+            firstMileCharge: firstMileChargeOf(formData),
+            rewards: orgContext.rewards,
+            markupPercent: orgContext.markupPercent,
+            chosenCoupon,
+            autoDismissed: autoCouponDismissed,
+            pointsRequested: pointsToRedeem,
+          })
+        : null,
+    [formData, orgContext.rewards, orgContext.markupPercent, chosenCoupon, autoCouponDismissed, pointsToRedeem],
+  );
+
   const handleSubmit = async (finalData: BookingFormData) => {
     // Nothing books without the declaration, including the paths that submit
     // on their own (auto-submit after an inline top-up, retry after the
@@ -311,7 +426,26 @@ export default function BookingWizard({
     setSubmitError(null);
     setSubmitting(true);
     try {
-      const result = await createShipmentAction(finalData);
+      // Exactly what the review step showed, from the same pure module.
+      const sent = finalData.selectedService
+        ? computeCheckout({
+            mode: finalData.mode === "DOMESTIC" ? "DOMESTIC" : "INTERNATIONAL",
+            consigneeCountry: finalData.consignee?.country,
+            service: finalData.selectedService,
+            firstMileCharge: firstMileChargeOf(finalData),
+            rewards: orgContext.rewards,
+            markupPercent: orgContext.markupPercent,
+            chosenCoupon,
+            autoDismissed: autoCouponDismissed,
+            pointsRequested: pointsToRedeem,
+          })
+        : null;
+      const result = await createShipmentAction(finalData, {
+        pointsToRedeem: sent?.pointsUsed ?? 0,
+        coupon: sent?.coupon
+          ? { couponId: sent.coupon.offer.id, code: sent.coupon.code, expectedDiscount: sent.coupon.discount }
+          : null,
+      });
 
       if (result.success) {
         // Booking is now a real Shipment — the draft has served its purpose.
@@ -326,6 +460,7 @@ export default function BookingWizard({
           shipmentId: result.shipmentId,
           shipmentNumber: result.shipmentNumber,
           paymentDeferred: result.paymentDeferred,
+          rewards: result.rewards,
         });
         return;
       }
@@ -340,6 +475,26 @@ export default function BookingWizard({
           finalData,
         });
         return;
+      }
+
+      if (result.couponRejected) {
+        // Nothing was charged. Drop the coupon, auto-applied ones included, so
+        // the same refusal cannot repeat, and re-read the offers.
+        setChosenCoupon(null);
+        setAutoCouponDismissed(true);
+        setPointsToRedeem(0);
+        router.refresh();
+      }
+
+      if (result.pointsRejected) {
+        // Nothing was charged. Points go back to off, so the customer picks
+        // again against the limits shown now rather than resubmitting a number
+        // the server has just refused.
+        setPointsToRedeem(0);
+        // Re-read the page's org context, which carries the points balance,
+        // so the panel offers what is actually there now. Client state, the
+        // form included, survives a refresh.
+        router.refresh();
       }
 
       if (result.fieldErrors) {
@@ -607,6 +762,7 @@ export default function BookingWizard({
         shipmentNumber={submitted.shipmentNumber}
         shipmentId={submitted.shipmentId}
         paymentDeferred={submitted.paymentDeferred}
+        rewards={submitted.rewards}
         onReset={() => {
           setSubmitted(null);
           resetBooking();
@@ -735,6 +891,7 @@ export default function BookingWizard({
                   errors={errors}
                   formData={formData}
                   onChange={(partial) => updateFormData(partial)}
+                  rewards={orgContext.rewards}
                 />
               ) : (
                 <ServiceSelectionStep
@@ -742,6 +899,7 @@ export default function BookingWizard({
                   setValue={setValue}
                   errors={errors}
                   formData={formData}
+                  rewards={orgContext.rewards}
                 />
               ))}
 
@@ -760,6 +918,19 @@ export default function BookingWizard({
                 skipPayment={orgContext.skipPayment}
                 accepted={declarationAccepted}
                 onAcceptedChange={setDeclarationAccepted}
+                rewards={orgContext.rewards}
+                checkout={reviewCheckout}
+                onPointsChange={setPointsToRedeem}
+                onCouponChoose={(choice) => {
+                  setChosenCoupon(choice);
+                  setSubmitError(null);
+                }}
+                onCouponRemove={() => {
+                  // Removing a chosen coupon brings the auto offer back only
+                  // if the customer never removed that one.
+                  if (chosenCoupon) setChosenCoupon(null);
+                  else setAutoCouponDismissed(true);
+                }}
                 onWalletStatusChange={(info) =>
                   setWalletStatus({
                     loading: info.loading,

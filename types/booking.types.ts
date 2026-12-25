@@ -1,3 +1,4 @@
+import type { RewardsEstimateContext } from "@/lib/rewards/estimate";
 import { Client } from "@/generated/prisma";
 
 export interface AddressForm {
@@ -287,6 +288,12 @@ export interface BookingOrgContext {
   };
 
   profileAddressComplete: boolean;
+
+  /**
+   * What the rate cards need for "Earn about ₹X". Null when the rewards
+   * program is off or this org is excluded, which hides the estimate.
+   */
+  rewards: RewardsEstimateContext | null;
 }
 
 export type ShipmentOwnerMode = "SELF" | "EXISTING_CLIENT" | "OTHER_PERSON";

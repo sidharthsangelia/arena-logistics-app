@@ -718,6 +718,16 @@ export default async function BookingDetailPage({
             label="Quoted total"
             value={fmtMoney(s.quotedTotal, s.currency)}
             strong
+            note={
+              s.netPayable !== null && (s.pointsRedeemed || Number(s.couponDiscount ?? 0) > 0)
+                ? [
+                    Number(s.couponDiscount ?? 0) > 0 ? `${fmtMoney(s.couponDiscount, s.currency)} coupon` : null,
+                    s.pointsRedeemed ? `${fmtMoney(s.pointsRedeemed, s.currency)} points` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" + ") + ` off, pays ${fmtMoney(s.netPayable, s.currency)}`
+                : undefined
+            }
           />
           <HeroStat
             icon={Truck}
