@@ -7,6 +7,7 @@ import {
   rewardsTiersSwitchOn,
   rewardsTopUpBonusSwitchOn,
 } from "@/lib/rewards/switch";
+import { shareLinksEnabled } from "@/lib/tracking/shareLink";
 import type { ChangelogEntry, HelpRelease } from "../types";
 
 /**
@@ -87,6 +88,105 @@ const rewardsCustomerEntries: ChangelogEntry[] = rewardsSwitchOn()
  * only for Arena staff, and Arena ops never see one tagged only for admins.
  */
 export const releases: HelpRelease[] = [
+  {
+    version: "2026.12.26",
+    entries: [
+      {
+        kind: "improved",
+        title: "A new look",
+        body: "Every page has a cleaner design with clearer text, calmer colours and one main action per screen. The dashboard opens on what needs you, rates mark the best value, and the booking form keeps a running summary beside it. Everything is in the same place as before.",
+        audiences: ["standard", "ba"],
+        articles: ["welcome"],
+      },
+      {
+        kind: "new",
+        title: "Overview opens on what is waiting",
+        body: "The Overview starts with **Waiting on us**: bookings that need a person, longest overdue first, with how long each has waited. **Update status** now shows the journey as steps, and cancelling asks you to confirm.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-start-here", "ops-international-bookings"],
+      },
+      {
+        kind: "fixed",
+        title: "Overview links and booking times",
+        body: "The Overview's rate card, organisation and KYC links opened pages that no longer exist; they now go to the right place. Times on the booking page and the month's figures follow India time.",
+        audiences: ["arena-ops", "arena-admin"],
+        articles: ["ops-start-here"],
+      },
+      {
+        kind: "improved",
+        title: "Clear messages after every action",
+        body: "Saving details, uploading documents, topping up, applying a coupon and exporting clients now confirm what happened in a short message, or say what went wrong. If your booking progress could not be saved, we tell you before you leave the page.",
+        audiences: ["standard", "ba"],
+      },
+      ...(shareLinksEnabled()
+        ? [
+            {
+              kind: "new" as const,
+              title: "Share tracking with your receiver",
+              body: "Each shipment page now has **Copy tracking link**. Send it to your receiver and they can follow the parcel without an account. It shows the journey and carrier scans, never your prices, account, names or addresses.",
+              audiences: ["standard", "ba"] as ChangelogEntry["audiences"],
+              articles: ["tracking"],
+            },
+          ]
+        : []),
+      {
+        kind: "improved",
+        title: "Track straight from a shipment",
+        body: "A **Track** button under the tracking number on each shipment page opens tracking already searched for that shipment.",
+        audiences: ["standard", "ba"],
+        articles: ["tracking", "shipment-details"],
+      },
+      {
+        kind: "improved",
+        title: "Help beside the tricky steps",
+        body: "Booking steps that need a decision, such as customs category, chargeable weight, documents and door pickup, now have a small **?** beside the heading. It opens that guide in a side panel without leaving the form.",
+        audiences: ["standard", "ba"],
+        articles: ["using-help"],
+      },
+      {
+        kind: "improved",
+        title: "Copy any number in one click",
+        body: "Shipment numbers, tracking numbers and invoice numbers now have a copy icon beside them, on the shipments list, the shipment page, tracking and invoices.",
+        audiences: ["standard", "ba"],
+        articles: ["using-help"],
+      },
+      {
+        kind: "new",
+        title: "Book straight from a rate",
+        body: "Rate cards now have a **Book** button. It opens the booking form with the route and boxes filled in, and shows the service you picked first on the Rates step as **Your rate**. **Book again** on a shipment page and **Ship to this address** in the address book start a booking the same way. If you have an unfinished booking, you are asked before it is replaced.",
+        audiences: ["standard", "ba"],
+        articles: ["international-rates", "book-international", "shipment-details", "address-book"],
+      },
+      {
+        kind: "improved",
+        title: "The price is checked with the carrier when you pay",
+        body: "When you press Pay, we now confirm the price with the carrier and charge exactly that. If it changed since you picked the rate, nothing is charged until you accept the new price.",
+        audiences: ["standard", "ba"],
+        articles: ["prices-and-tax"],
+      },
+      {
+        kind: "improved",
+        title: "Bookings are charged the carrier's price, checked at payment",
+        body: "`createShipmentAction` used to charge the service and door pickup prices the browser sent, after checking only that they were numbers, so an edited request could book for ₹0. It now re-quotes the chosen service (matched on vendor, product and courier id, with the org markup applied on the server) and the door pickup leg, charges that, and refuses with no charge when the price differs, the service is gone or the carrier does not answer within 30 seconds. Failed re-quotes go to Sentry as warnings. Pay now takes a few seconds longer and makes one extra carrier call per leg. See `lib/booking/requote.server.ts`.",
+        audiences: ["arena-admin"],
+        articles: ["prices-and-tax"],
+      },
+      {
+        kind: "improved",
+        title: "Search your address book",
+        body: "The [Address Book](app:/addressbook) has a search box that filters by name, contact, street or country.",
+        audiences: ["standard"],
+        articles: ["address-book"],
+      },
+      {
+        kind: "new",
+        title: "Receiver tracking links (off until switched on)",
+        body: "With `TRACKING_SHARE_SECRET` set (32 characters or more), customers get **Copy tracking link** on their shipment pages. The link opens a public page under `/t/` that needs no login and shows status, journey, carrier scans, route cities, weight and pieces, with no prices, names, addresses, service name or the text of our own status notes. Each link is signed, so a shipment number alone opens nothing. Links do not expire one by one; changing the secret retires all of them. Drafts and unpaid bookings have no link. Answers are held for five minutes so a busy link does not hammer carrier APIs.",
+        audiences: ["arena-admin"],
+        articles: ["ops-status-and-tracking"],
+      },
+    ],
+  },
   {
     version: "2026.12.25",
     entries: [

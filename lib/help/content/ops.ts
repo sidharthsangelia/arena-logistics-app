@@ -1,3 +1,4 @@
+import { QUEUE_RULES } from "@/lib/ops/queue";
 import "server-only";
 
 import {
@@ -28,7 +29,7 @@ export const opsArticles: HelpArticle[] = [
     audiences: ["arena-ops"],
     routes: [{ scope: "arena", path: "/" }],
     keywords: ["overview", "dashboard", "ops", "routine", "daily", "roles", "admin", "member", "permissions"],
-    updated: "2026.11.21",
+    updated: "2026.12.26",
     related: ["ops-international-bookings", "ops-domestic-bookings", "ops-notifications", "ops-integrations"],
     blocks: [
       {
@@ -61,7 +62,7 @@ export const opsArticles: HelpArticle[] = [
         type: "steps",
         items: [
           { title: "Clear the bell", body: "Critical notifications first: a paid booking a carrier refused, a top-up the bank rejected. See [Notifications](help:ops-notifications)." },
-          { title: "Overview: Needs Review", body: "Shipments on hold, pending BA applications, unverified KYC documents and (admins) organisations low on wallet balance." },
+          { title: "Overview: Waiting on us", body: "Work down the bookings that need a person, late ones first. Then **Also needs a look**: associate applications, KYC papers to verify, rate cards not yet live and (admins) customers low on wallet balance." },
           { title: "International Bookings: Awaiting ops", body: "Every new export. Check KYC, confirm the carrier booked, book door pickups. See [International bookings](help:ops-international-bookings)." },
           { title: "Domestic Bookings", body: "Anything whose courier order is not back with an AWB. See [Domestic bookings](help:ops-domestic-bookings)." },
           { title: "Needs attention", body: "Documents pending, customs holds and on-hold shipments. Every one of these needs a person to contact the customer; none of them email automatically." },
@@ -70,12 +71,27 @@ export const opsArticles: HelpArticle[] = [
       },
       { type: "heading", text: "The Overview page" },
       {
+        type: "p",
+        text: "The Overview opens on **Waiting on us**: every booking whose next move is ours, international and domestic together, with how long it has been in its current status. Late ones come first and their wait is in red.",
+      },
+      {
+        type: "table",
+        head: ["Status", "Counts as late after"],
+        rows: [
+          ["Booked", `${QUEUE_RULES.BOOKED.lateAfterHours} hours`],
+          ["Processing", `${QUEUE_RULES.PROCESSING.lateAfterHours} hours`],
+          ["Documents Pending", `${QUEUE_RULES.DOCUMENTS_PENDING.lateAfterHours} hours`],
+          ["Customs Hold", `${QUEUE_RULES.CUSTOMS_HOLD.lateAfterHours} hours`],
+          ["On Hold", `${QUEUE_RULES.ON_HOLD.lateAfterHours} hours`],
+        ],
+      },
+      {
         type: "list",
         items: [
-          "**Total Shipments**, **Delivered (MTD)**, **Active Companies** (BAs and clients with a booking in the last 30 days) and **Avg. Transit Time** (booked to delivered, last 90 days).",
-          "**Est. Revenue (MTD)** is admin-only: markup earned this month, backed out of each shipment's quoted total at the markup applied when it was booked.",
-          "**Recent Bookings** and **Top Organisations** for the last 30 days.",
-          "**Needs Review** collects the counts that want a person today.",
+          "**Also needs a look** counts associate applications, KYC papers to verify, rate cards not yet live and, for admins, customers low on wallet balance.",
+          "The figures cover all shipments, deliveries this month, average transit (booked to delivered, last 90 days) and customers with a booking in the last 30 days.",
+          "**Estimated earnings** is admin-only: markup earned this month, backed out of each shipment's quoted total at the markup applied when it was booked.",
+          "**Latest bookings** and **Busiest customers** for the last 30 days sit at the bottom.",
         ],
       },
     ],
@@ -92,7 +108,7 @@ export const opsArticles: HelpArticle[] = [
       { scope: "arena", path: "/bookings/[id]" },
     ],
     keywords: ["bookings", "export", "international", "booking detail", "operate", "hawb", "mawb", "awb", "documents", "visibility", "internal notes", "needs attention"],
-    updated: "2026.11.21",
+    updated: "2026.12.26",
     related: ["ops-carrier-auto-booking", "ops-first-mile", "ops-status-and-tracking", "ops-pay-on-arrival"],
     blocks: [
       {
@@ -119,7 +135,7 @@ export const opsArticles: HelpArticle[] = [
       {
         type: "list",
         items: [
-          "**Update status**: always open. Pick the new status and an optional note. See [Statuses, emails and tracking](help:ops-status-and-tracking) for who gets emailed.",
+          "**Update status**: always open. Pick the new status and an optional note. The statuses are laid out as the journey, with holds and cancellation under **Something else**, and cancelling asks you to confirm. See [Statuses, emails and tracking](help:ops-status-and-tracking) for who gets emailed.",
           "**Carrier booking**: the automatic booking with the international carrier, its AWB, and **Book with carrier** to retry or **Cancel**. See [Carrier auto-booking](help:ops-carrier-auto-booking).",
           "**Carrier tracking**: airline or carrier, **HAWB** (the house waybill the customer sees), **MAWB** (master waybill) and an optional tracking URL. Fill this in for any shipment booked by hand.",
           "**Door pickup**: book the first-mile courier and move its stages. See [Door pickup](help:ops-first-mile).",
@@ -747,7 +763,7 @@ export const opsArticles: HelpArticle[] = [
       },
       {
         type: "p",
-        text: "The Overview's **Active Rate Cards** and **Rate cards staged** refer to these uploads. Use the current [Domestic Rates](app:/domestic-rates) for courier pricing.",
+        text: "The Overview's **Rate cards not yet live** and **Live rate cards** refer to these uploads. Use the current [Domestic Rates](app:/domestic-rates) for courier pricing.",
       },
     ],
   },

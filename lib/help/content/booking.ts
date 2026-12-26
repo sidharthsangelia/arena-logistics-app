@@ -23,8 +23,8 @@ export const bookingArticles: HelpArticle[] = [
     order: 1,
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/book" }],
-    keywords: ["book", "booking", "export", "send abroad", "create shipment", "new shipment", "wizard", "form", "draft", "save and next", "resume"],
-    updated: "2026.11.26",
+    keywords: ["book", "booking", "export", "send abroad", "create shipment", "new shipment", "wizard", "form", "draft", "save and next", "resume", "book again", "rebook", "repeat"],
+    updated: "2026.12.26",
     related: ["customs-categories", "identity-documents", "door-pickup", "book-domestic", "prohibited-items"],
     blocks: [
       {
@@ -42,6 +42,16 @@ export const bookingArticles: HelpArticle[] = [
           { label: "Rates" },
           { label: "Pickup", hint: "Only with door pickup" },
           { label: "Review", tone: "success" },
+        ],
+      },
+      { type: "heading", text: "Start from something you already have" },
+      {
+        type: "list",
+        items: [
+          "**Book** on a rate card fills in the route and boxes and shows that service first on Rates. See [Check international rates](help:international-rates).",
+          "**Book again** at the top of a shipment page copies its addresses, boxes and contents. Rates are quoted fresh.",
+          "**Ship to this address** in the address book menu starts a booking to that receiver.",
+          "The form opens on the Sender step with a note saying where it started. If you have an unfinished booking, you are asked before it is replaced.",
         ],
       },
       { type: "heading", text: "1. Type" },
@@ -125,13 +135,17 @@ export const bookingArticles: HelpArticle[] = [
     category: "booking",
     order: 2,
     audiences: ["standard", "ba"],
-    keywords: ["domestic", "india", "within india", "courier", "cod", "cash on delivery", "e-way bill", "eway", "tax invoice", "delivery challan", "hsn", "invoice required", "upload invoice"],
-    updated: "2026.12.22",
+    keywords: ["domestic", "india", "within india", "courier", "cod", "cash on delivery", "e-way bill", "eway", "tax invoice", "delivery challan", "hsn", "invoice required", "upload invoice", "book again"],
+    updated: "2026.12.26",
     related: ["domestic-rates", "book-international", "shipping-labels", "prohibited-items"],
     blocks: [
       {
         type: "p",
         text: "Open [Book Shipment](app:/book) and choose **Domestic**. It is a door to door courier move inside India: the courier collects from your pickup address and delivers to the receiver.",
+      },
+      {
+        type: "p",
+        text: "You can also start from **Book** on a [domestic rate](help:domestic-rates), **Book again** on a past shipment, or **Ship to this address** in the address book, as for [international bookings](help:book-international).",
       },
       {
         type: "flow",

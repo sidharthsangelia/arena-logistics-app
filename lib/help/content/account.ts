@@ -168,8 +168,8 @@ export const accountArticles: HelpArticle[] = [
     order: 4,
     audiences: ["standard"],
     routes: [{ scope: "tenant", path: "/addressbook" }],
-    keywords: ["addresses", "saved address", "receiver", "consignee", "pickup address", "primary"],
-    updated: "2026.11.21",
+    keywords: ["addresses", "saved address", "receiver", "consignee", "pickup address", "primary", "search", "find address", "ship to"],
+    updated: "2026.12.26",
     related: ["book-international"],
     blocks: [
       {
@@ -190,6 +190,8 @@ export const accountArticles: HelpArticle[] = [
         type: "list",
         items: [
           "**Add** an address from the page, or save one while booking with the **Save this address** button under the fields.",
+          "**Search** at the top filters by name, contact, street or country, so a long book stays quick to use.",
+          "**Ship to this address**, in the menu on a delivery or other address, starts a booking with it as the receiver.",
           "**Set as primary** puts an address first in its list.",
           "**Edit** and **Delete** are on each card. Deleting never changes shipments you have already booked.",
         ],
