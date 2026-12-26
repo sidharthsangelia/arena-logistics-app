@@ -150,7 +150,7 @@ export function WalletTableSkeleton({
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-md border">
+      <div className="overflow-hidden rounded-md border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <div className="flex items-center gap-4 border-b bg-muted/40 px-4 py-2.5">
           {Array.from({ length: columns }).map((_, i) => (
             <Skeleton key={i} className="h-3.5 flex-1" />

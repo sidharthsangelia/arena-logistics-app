@@ -10,7 +10,7 @@ export default function ClientDetailLayout({
   // so its sections need a plain sheet to sit on.
   return (
     <div className="min-h-full bg-background">
-      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-8 sm:py-10">
+      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-8 sm:py-10 v2:lg:px-8">
         {/* Back — always visible, needs no data */}
         <Link
           href="/arena-dashboard/clients"

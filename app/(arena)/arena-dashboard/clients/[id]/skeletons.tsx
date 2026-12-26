@@ -14,7 +14,7 @@ function SectionHeading({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 border-b pb-2.5">
-      <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
         {children}
       </span>
       {right}

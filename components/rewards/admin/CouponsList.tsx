@@ -33,7 +33,7 @@ export function CouponsHeader({ couponsLive }: { couponsLive: boolean | null }) 
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Coupons</h1>
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Coupons</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Percent off and bonus points offers: public codes, offers for chosen accounts, and offers applied for you.
         </p>

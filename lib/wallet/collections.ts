@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import type { PaymentCollectionMethod, PaymentCollectionStatus } from "@/generated/prisma";
+import { TONE_BADGE_V2 } from "@/lib/ui/tone";
 
 /**
  * Shared, framework-free logic and copy for deferred payment collection. No
@@ -98,27 +99,27 @@ export const COLLECTION_STATUS_CONFIG: Record<
   NOT_REQUIRED: {
     label: "Paid at booking",
     hint: "This was paid from the wallet when it was booked, so there is nothing to collect.",
-    chip: "bg-secondary text-muted-foreground border-border",
+    chip: "bg-secondary text-muted-foreground border-border " + TONE_BADGE_V2.neutral,
   },
   PENDING: {
     label: "Not paid yet",
     hint: "Booked without paying. The full amount is still owed.",
-    chip: "bg-amber-50 text-amber-700 border-amber-200",
+    chip: "bg-amber-50 text-amber-700 border-amber-200 " + TONE_BADGE_V2.warning,
   },
   PART_PAID: {
     label: "Part paid",
     hint: "Some money has come in. A balance is still owed.",
-    chip: "bg-sky-50 text-sky-700 border-sky-200",
+    chip: "bg-sky-50 text-sky-700 border-sky-200 " + TONE_BADGE_V2.warning,
   },
   COLLECTED: {
     label: "Fully paid",
     hint: "The whole amount has been collected. Nothing left to chase.",
-    chip: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    chip: "bg-emerald-50 text-emerald-700 border-emerald-200 " + TONE_BADGE_V2.success,
   },
   WRITTEN_OFF: {
     label: "Written off",
     hint: "An admin decided this money is not coming back. It no longer counts as owed.",
-    chip: "bg-slate-100 text-slate-600 border-slate-200",
+    chip: "bg-muted text-muted-foreground border-border " + TONE_BADGE_V2.neutral,
   },
 };
 

@@ -144,7 +144,7 @@ export function FirstMileStatusPanel({ shipmentId, initial }: Props) {
           />
         </div>
 
-        <p className="text-[10px] leading-relaxed text-muted-foreground/70">
+        <p className="text-[10px] v2:text-xs leading-relaxed text-muted-foreground/70">
           Picked up and Arrived at hub email the customer and post to their
           inbox. Arrived at hub is when a pay-on-arrival booking becomes
           collectable.
@@ -175,7 +175,7 @@ export function FirstMileStatusPanel({ shipmentId, initial }: Props) {
         </Button>
 
         {initial.updatedAt && (
-          <p className="text-center text-[10px] text-muted-foreground">
+          <p className="text-center text-[10px] v2:text-xs text-muted-foreground">
             Last updated {initial.updatedAt.toLocaleString("en-IN")}
           </p>
         )}

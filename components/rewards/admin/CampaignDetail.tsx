@@ -55,7 +55,7 @@ export function CampaignDetailView({ d }: { d: CampaignDetailData }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex h-8 items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight">{d.name}</h1>
+              <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">{d.name}</h1>
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </div>
             <p className="mt-1 h-5 text-sm text-muted-foreground">
@@ -75,7 +75,7 @@ export function CampaignDetailView({ d }: { d: CampaignDetailData }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="stat-strip grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label={STATS[0]}>{d.bookings.toLocaleString("en-IN")}</Stat>
         <Stat label={STATS[1]}>{d.orgsReached.toLocaleString("en-IN")}</Stat>
         <Stat label={STATS[2]}>{d.bonusPoints.toLocaleString("en-IN")}</Stat>
@@ -159,7 +159,7 @@ export function CampaignDetailSkeleton() {
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="stat-strip grid grid-cols-1 gap-4 sm:grid-cols-3">
         {STATS.map((l) => (
           <Stat key={l} label={l}>
             <Skeleton className="h-5 w-16" />

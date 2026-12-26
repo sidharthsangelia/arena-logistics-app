@@ -13,11 +13,11 @@ export default function ArenaDocumentVaultLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 v2:max-w-none v2:lg:px-8">
       <div>
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-2xl font-semibold tracking-tight">Document Vault</h1>
+          <h1 className="text-2xl font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Document Vault</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           KYC and compliance documents across every business associate.

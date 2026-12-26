@@ -17,7 +17,7 @@ export default async function DebugPage() {
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-semibold mb-6">
+      <h1 className="text-2xl font-semibold mb-6 v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
         Uploaded Versions
       </h1>
 

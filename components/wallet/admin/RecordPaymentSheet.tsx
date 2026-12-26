@@ -224,7 +224,7 @@ function PaymentPanel({
 
         {/* ── Record a payment ──────────────────────────────────────────── */}
         {settled ? (
-          <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-900">
+          <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
             <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-medium">Nothing left to collect</p>
@@ -358,7 +358,7 @@ function PaymentPanel({
                           {payment.recordedByName ? ` · recorded by ${payment.recordedByName}` : ""}
                         </p>
                         {payment.reference && (
-                          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                          <p className="mt-0.5 font-mono text-[11px] v2:text-xs text-muted-foreground">
                             {payment.reference}
                           </p>
                         )}
@@ -488,12 +488,12 @@ function Figure({
 }) {
   return (
     <div className="rounded-lg border px-3 py-2">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[11px] v2:text-xs text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-0.5 text-sm font-semibold tabular-nums",
-          tone === "good" && "text-emerald-700",
-          tone === "warn" && "text-amber-700",
+          tone === "good" && "text-emerald-700 dark:text-emerald-400",
+          tone === "warn" && "text-amber-700 dark:text-amber-400",
         )}
       >
         {value}

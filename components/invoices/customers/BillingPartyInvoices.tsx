@@ -44,7 +44,7 @@ export function BillingPartyInvoices({ rows }: { rows: ManualInvoiceRow[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="overflow-x-auto rounded-md border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow className="hover:bg-transparent">
@@ -74,7 +74,7 @@ export function BillingPartyInvoices({ rows }: { rows: ManualInvoiceRow[] }) {
                     {row.invoiceNumber ?? "Draft"}
                   </Link>
                   {row.docType === "CREDIT_NOTE" ? (
-                    <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="ml-2 text-[10px] v2:text-xs uppercase tracking-wide text-muted-foreground v2:normal-case v2:tracking-normal">
                       Credit note
                     </span>
                   ) : null}
@@ -85,7 +85,7 @@ export function BillingPartyInvoices({ rows }: { rows: ManualInvoiceRow[] }) {
                 <TableCell className="max-w-[220px] truncate text-xs text-muted-foreground">
                   {row.primaryAwb ?? "—"}
                   {row.consignmentCount > 1 ? (
-                    <span className="ml-1.5 text-[10px]">
+                    <span className="ml-1.5 text-[10px] v2:text-xs">
                       and {row.consignmentCount - 1} more
                     </span>
                   ) : null}
@@ -93,7 +93,7 @@ export function BillingPartyInvoices({ rows }: { rows: ManualInvoiceRow[] }) {
                 <TableCell>
                   <Badge
                     variant="outline"
-                    className={`text-[11px] font-medium ${tone.className}`}
+                    className={`text-[11px] v2:text-xs font-medium ${tone.className}`}
                   >
                     {tone.label}
                   </Badge>
@@ -119,7 +119,7 @@ export function BillingPartyInvoices({ rows }: { rows: ManualInvoiceRow[] }) {
  */
 export function BillingPartyInvoicesSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="overflow-hidden rounded-md border">
+    <div className="overflow-hidden rounded-md border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow className="hover:bg-transparent">

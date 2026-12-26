@@ -41,10 +41,10 @@ export default async function ArenaInvoicesPage() {
   if (!isArenaAdmin) redirect("/arena-dashboard");
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Invoices</h1>
+          <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Invoices</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Every bill Arena has raised: booking invoices, invoices raised by
             hand, and bills uploaded from outside. Track what is owed and mark it

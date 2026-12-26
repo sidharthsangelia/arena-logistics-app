@@ -23,7 +23,7 @@ function monthLabel(m: string) {
 export function OverviewHeader() {
   return (
     <div className="mb-6">
-      <h1 className="text-2xl font-bold tracking-tight">Rewards overview</h1>
+      <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Rewards overview</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Points outstanding are money Arena owes customers as future discounts. 1 point is ₹1.
       </p>
@@ -42,10 +42,10 @@ const MONTH_HEADS = ["Month", "Points issued", "Points used", "Points expired", 
 
 export function LiabilityTiles({ report }: { report: Report | null }) {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="stat-strip grid grid-cols-2 gap-4 lg:grid-cols-4">
       {TILES.map((t) => (
         <Card key={t.key}>
-          <CardContent className="space-y-1 py-5">
+          <CardContent className="space-y-1 py-5 v2:py-0">
             <p className="text-xs text-muted-foreground">{t.label}</p>
             <div className="flex h-8 items-center">
               {report ? <p className="text-2xl font-semibold">{inr(report[t.key])}</p> : <Skeleton className="h-6 w-24" />}

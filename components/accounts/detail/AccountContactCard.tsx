@@ -83,7 +83,7 @@ export default function AccountContactCard({
           <>
             <Separator />
             <div>
-              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground v2:normal-case v2:tracking-normal">
                 Notes
               </p>
               <p className="whitespace-pre-line text-muted-foreground">

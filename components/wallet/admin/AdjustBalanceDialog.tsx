@@ -184,7 +184,7 @@ function AdjustForm({
               <span
                 className={cn(
                   "font-semibold tabular-nums",
-                  direction === "credit" ? "text-emerald-700" : "text-amber-700",
+                  direction === "credit" ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400",
                 )}
               >
                 {formatMoney(projected, target.currency)}
@@ -252,7 +252,7 @@ function AdjustForm({
               className={cn(
                 "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
                 direction === "credit"
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
                   : "hover:bg-muted",
               )}
             >
@@ -270,7 +270,7 @@ function AdjustForm({
               className={cn(
                 "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
                 direction === "debit"
-                  ? "border-amber-300 bg-amber-50 text-amber-900"
+                  ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
                   : "hover:bg-muted",
               )}
             >
@@ -348,7 +348,7 @@ function AdjustForm({
         )}
 
         {wouldGoNegative && (
-          <p className="flex items-start gap-1.5 text-sm text-amber-700">
+          <p className="flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-400">
             <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             A wallet cannot go below zero. The most you can remove is{" "}
             {formatMoney(target.balance, target.currency)}.

@@ -8,6 +8,16 @@ import { toast } from "sonner";
 
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,6 +29,9 @@ import {
 } from "@/components/ui/select";
 import { updateShipmentStatus } from "@/actions/book/companySideBookings.action";
 import { isEmailMilestone } from "@/lib/email/shipment/milestones";
+import { useUiV2 } from "@/lib/ui/uiV2Store";
+
+import { StatusFlowPicker } from "./StatusFlowPicker";
 
 interface Props {
   shipmentId: string;
@@ -33,6 +46,10 @@ export function StatusUpdatePanel({ shipmentId, currentStatus, allStatuses }: Pr
   const [saved, setSaved] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const [confirmingCancel, setConfirmingCancel] = React.useState(false);
+  const uiV2 = useUiV2();
+
+  const selectedLabel = allStatuses.find((s) => s.value === selectedStatus)?.label ?? selectedStatus;
   const isDirty = selectedStatus !== currentStatus;
 
   async function handleSave() {
@@ -84,7 +101,17 @@ export function StatusUpdatePanel({ shipmentId, currentStatus, allStatuses }: Pr
 
   return (
     <div className="space-y-4">
-        <div className="space-y-1.5">
+        {/* Both pickers drive the same state and CSS shows one, so the server
+            renders the right one with no swap after hydration. */}
+        <StatusFlowPicker
+          className="hidden v2:block"
+          current={currentStatus}
+          selected={selectedStatus}
+          onSelect={setSelectedStatus}
+          options={allStatuses}
+          disabled={saving}
+        />
+        <div className="space-y-1.5 v2:hidden">
           <Label className="text-xs text-muted-foreground">New status</Label>
           <Select
             value={selectedStatus}
@@ -121,7 +148,11 @@ export function StatusUpdatePanel({ shipmentId, currentStatus, allStatuses }: Pr
         )}
 
         <Button
-          onClick={handleSave}
+          onClick={() => {
+            // Cancelling voids points and starts a credit note, so it asks first.
+            if (uiV2 && selectedStatus === ShipmentStatus.CANCELLED) setConfirmingCancel(true);
+            else void handleSave();
+          }}
           disabled={!isDirty || saving}
           className="w-full h-9"
           size="sm"
@@ -137,15 +168,45 @@ export function StatusUpdatePanel({ shipmentId, currentStatus, allStatuses }: Pr
               Status updated
             </>
           ) : (
-            "Save status"
+            <>
+              <span className="v2:hidden">Save status</span>
+              <span className="hidden v2:inline">
+                {isDirty ? `Mark as ${selectedLabel.toLowerCase()}` : "Save status"}
+              </span>
+            </>
           )}
         </Button>
 
         {!isDirty && !saving && (
-          <p className="text-center text-[10px] text-muted-foreground">
+          <p className="text-center text-[10px] v2:text-xs text-muted-foreground">
             Select a different status to save
           </p>
         )}
+        {isDirty && !saving && (
+          <p className="hidden text-center text-meta text-muted-foreground v2:block">
+            {isEmailMilestone(selectedStatus)
+              ? "Sends an email about this step."
+              : "Does not send an email."}
+          </p>
+        )}
+
+        <AlertDialog open={confirmingCancel} onOpenChange={setConfirmingCancel}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Cancel this shipment?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The customer sees it as cancelled straight away and any reward points on it are
+                taken back. This does not cancel the booking with the carrier or refund the wallet.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => void handleSave()}>
+                Cancel shipment
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }

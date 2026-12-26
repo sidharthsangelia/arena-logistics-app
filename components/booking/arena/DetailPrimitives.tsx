@@ -46,6 +46,8 @@ export function fmtDatetime(d: Date | null | undefined) {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    // The server runs on UTC. Without this, ops read every time 5h30 early.
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -109,7 +111,7 @@ export function HeroStat({
   return (
     <div className="min-w-0">
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="h-3 w-3 shrink-0" />
+        <Icon className="h-3 w-3 shrink-0 v2:hidden" />
         {label}
       </p>
       <p
@@ -179,8 +181,8 @@ export function CollapsibleSection({
     <section>
       <details open={defaultOpen || undefined} className="group">
         <summary className="flex cursor-pointer list-none items-center gap-2 border-b pb-2.5 [&::-webkit-details-marker]:hidden">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+          <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
+            {Icon && <Icon className="h-3.5 w-3.5 shrink-0 v2:hidden" />}
             {title}
           </h2>
           <span className="ml-auto flex items-center gap-2 text-muted-foreground transition-colors group-hover:text-foreground">

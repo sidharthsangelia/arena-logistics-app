@@ -61,7 +61,7 @@ export function BillingPartySummaryCards({
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="stat-strip grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map((t) => (
         <Card key={t.label}>
           <CardContent className="p-4">
@@ -69,7 +69,7 @@ export function BillingPartySummaryCards({
               <span className="text-xs font-medium text-muted-foreground">
                 {t.label}
               </span>
-              <t.icon className={`h-4 w-4 ${t.accent}`} />
+              <t.icon className={`h-4 w-4 v2:hidden ${t.accent}`} />
             </div>
             <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
               {t.value}
@@ -84,13 +84,13 @@ export function BillingPartySummaryCards({
 
 export function BillingPartySummaryCardsSkeleton() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="stat-strip grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {Array.from({ length: 4 }).map((_, i) => (
         <Card key={i}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-4 w-4 rounded" />
+              <Skeleton className="h-4 w-4 rounded v2:hidden" />
             </div>
             <Skeleton className="mt-3 h-7 w-16" />
             <Skeleton className="mt-2 h-3 w-28" />

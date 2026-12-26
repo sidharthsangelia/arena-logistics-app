@@ -23,12 +23,12 @@ import { formatMoney } from "@/utils/format";
  */
 
 const chartConfig = {
-  amount: { label: "Owed", color: "var(--color-slate-400)" },
+  amount: { label: "Owed", color: "var(--color-subtle-foreground)" },
 } satisfies ChartConfig;
 
 /** Escalating tone by bucket. Matches agingTone() in lib/wallet/collections.ts. */
 const BUCKET_COLOR: Record<string, string> = {
-  "0-7": "var(--color-slate-400)",
+  "0-7": "var(--color-subtle-foreground)",
   "8-15": "var(--color-amber-400)",
   "16-30": "var(--color-orange-500)",
   "30+": "var(--color-red-500)",

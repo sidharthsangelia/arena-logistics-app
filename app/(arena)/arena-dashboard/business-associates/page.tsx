@@ -65,7 +65,7 @@ export default async function BusinessAssociatesPage({
   return (
     <div className="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
           Business associates
         </h1>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">

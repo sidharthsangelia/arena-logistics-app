@@ -49,9 +49,9 @@ export default async function ArenaNotificationsPage({
   const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-6 py-8">
+    <div className="mx-auto max-w-4xl space-y-6 px-6 py-8 v2:lg:px-8">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Notifications</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           New bookings and anything that needs somebody to pick it up.
         </p>

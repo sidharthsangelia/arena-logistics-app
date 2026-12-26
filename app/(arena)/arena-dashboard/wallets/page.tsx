@@ -128,10 +128,10 @@ export default async function ArenaWalletsPage({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="mx-auto max-w-screen-2xl space-y-6 px-6 py-8">
+      <div className="mx-auto max-w-screen-2xl space-y-6 px-6 py-8 v2:max-w-none v2:lg:px-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Wallets and money</h1>
+            <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Wallets and money</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Every rupee across the platform: what you are holding for customers, what
               moved, and what is still owed to you.

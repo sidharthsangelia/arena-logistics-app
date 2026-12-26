@@ -125,7 +125,7 @@ export function MatrixBrowser({
           No rates stored for that combination.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -260,7 +260,7 @@ function FilterChip({
 /** A service term, small enough to sit under the name without competing with it. */
 function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded border px-1 py-px text-[10px] uppercase tracking-wide">
+    <span className="rounded border px-1 py-px text-[10px] v2:text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
       {children}
     </span>
   );

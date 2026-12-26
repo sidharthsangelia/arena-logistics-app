@@ -100,6 +100,7 @@ export function ImportIssuedView({
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        toast.success("ZIP downloaded", { description: a.download });
       } catch {
         toast.error("The download did not finish. Check your connection and try again.");
       } finally {

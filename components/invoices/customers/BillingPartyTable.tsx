@@ -369,7 +369,7 @@ const columns: ColumnDef<BillingPartyRow>[] = [
         <div className="text-xs">
           <span className="tabular-nums">{party.issuedCount} issued</span>
           {party.draftCount > 0 ? (
-            <span className="mt-0.5 block text-[11px] text-muted-foreground tabular-nums">
+            <span className="mt-0.5 block text-[11px] v2:text-xs text-muted-foreground tabular-nums">
               {party.draftCount} draft{party.draftCount === 1 ? "" : "s"}
             </span>
           ) : null}
@@ -395,7 +395,7 @@ const columns: ColumnDef<BillingPartyRow>[] = [
               nobody notices, so a mixed customer reports one currency and says
               the figure is partial. */}
           {party.mixedCurrency ? (
-            <span className="mt-0.5 block text-[10px] text-muted-foreground">
+            <span className="mt-0.5 block text-[10px] v2:text-xs text-muted-foreground">
               {party.currency} only
             </span>
           ) : null}
@@ -429,7 +429,7 @@ const columns: ColumnDef<BillingPartyRow>[] = [
           {party.overdueCount > 0 ? (
             <Badge
               variant="outline"
-              className="mt-0.5 ml-auto block w-fit border-red-500/20 bg-red-500/10 text-[10px] text-red-700 dark:text-red-400"
+              className="mt-0.5 ml-auto block w-fit border-red-500/20 bg-red-500/10 text-[10px] v2:text-xs text-red-700 dark:text-red-400"
             >
               {party.overdueCount} overdue
             </Badge>

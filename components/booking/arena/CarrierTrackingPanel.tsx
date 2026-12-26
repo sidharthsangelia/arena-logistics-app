@@ -85,7 +85,7 @@ export function CarrierTrackingPanel({
         </div>
 
         {initial.awbUpdatedAt && (
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[10px] v2:text-xs text-muted-foreground">
             Last updated {initial.awbUpdatedAt.toLocaleString("en-IN")}
           </p>
         )}

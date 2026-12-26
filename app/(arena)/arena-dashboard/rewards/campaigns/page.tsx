@@ -14,7 +14,7 @@ export default async function CampaignsPage() {
   if (!isArenaAdmin) redirect("/arena-dashboard");
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <CampaignsHeader />
       <Suspense fallback={<CampaignsTableSkeleton />}>
         <Rows />

@@ -29,10 +29,10 @@ export function AccountOverviewSkeleton() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="stat-strip grid grid-cols-2 gap-4 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <Card key={index}>
-            <CardContent className="flex flex-col gap-2 p-4">
+          <Card key={index} data-slot="stat-card">
+            <CardContent className="flex flex-col gap-2 p-4 v2:gap-1 v2:py-0">
               <Skeleton className="h-3 w-20" />
               <Skeleton className="h-6 w-16" />
             </CardContent>

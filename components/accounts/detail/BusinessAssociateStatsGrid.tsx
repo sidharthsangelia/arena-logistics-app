@@ -20,7 +20,7 @@ const STAT_LABELS: Array<{ key: keyof Counts; label: string }> = [
 
 export default function OrgStatsGrid({ counts }: Props) {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="stat-strip grid grid-cols-2 gap-4 lg:grid-cols-4">
       {STAT_LABELS.map(({ key, label }) => (
         <Card key={key}>
           <CardContent className="p-4">

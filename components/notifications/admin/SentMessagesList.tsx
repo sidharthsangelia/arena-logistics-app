@@ -51,7 +51,7 @@ export function SentMessagesList({ messages }: { messages: SentMessageSummary[] 
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={cn(
-                            "rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                            "rounded px-1.5 py-0.5 text-[10px] v2:text-xs font-semibold",
                             config.chip,
                           )}
                         >
@@ -64,7 +64,7 @@ export function SentMessagesList({ messages }: { messages: SentMessageSummary[] 
                           {message.body}
                         </p>
                       )}
-                      <p className="mt-1 text-[11px] text-muted-foreground/80">
+                      <p className="mt-1 text-[11px] v2:text-xs text-muted-foreground/80">
                         {timeAgo(message.sentAt)}
                       </p>
                     </div>
@@ -73,12 +73,12 @@ export function SentMessagesList({ messages }: { messages: SentMessageSummary[] 
                       <p
                         className={cn(
                           "text-sm font-semibold tabular-nums",
-                          allRead ? "text-emerald-700" : "text-foreground",
+                          allRead ? "text-emerald-700 dark:text-emerald-400" : "text-foreground",
                         )}
                       >
                         {message.readCount} / {message.orgCount}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">opened</p>
+                      <p className="text-[11px] v2:text-xs text-muted-foreground">opened</p>
                     </div>
                   </div>
                 </li>

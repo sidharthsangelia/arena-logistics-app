@@ -26,6 +26,7 @@
 
 import type { Metadata } from "next";
 import RatesClient from "./RatesClient";
+import { RatesPageHeader, RATES_V2_TITLE } from "@/components/rate-calculator/RatesPageHeader";
 
 
 export const metadata: Metadata = {
@@ -36,18 +37,14 @@ export const metadata: Metadata = {
 
 export default function RatesPage() {
   return (
-    <main className="min-h-screen bg-muted/30">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-muted/30 v2:bg-transparent">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 v2:max-w-none v2:lg:px-8">
 
-        {/* Page header — server-rendered, no JS required */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Rate Calculator
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Get live freight rates from multiple carriers in seconds.
-          </p>
-        </div>
+        <RatesPageHeader
+          title="Rate Calculator"
+          v2Title={RATES_V2_TITLE.international}
+          subtitle="Get live freight rates from multiple carriers in seconds."
+        />
 
         {/* Interactive client subtree */}
         <RatesClient />

@@ -9,6 +9,13 @@ export const metadata: Metadata = { title: "Track shipment" };
  * number belonging to any org, since answering "where is ARN…?" on the phone is
  * the whole point of this screen.
  */
-export default function ArenaTrackPage() {
-  return <TrackShipmentView />;
+export default async function ArenaTrackPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  // ?q=ARN... opens on that shipment.
+  const q = (await searchParams).q;
+  const initialQuery = typeof q === "string" ? q.trim().slice(0, 50) : "";
+  return <TrackShipmentView key={initialQuery} initialQuery={initialQuery} />;
 }
