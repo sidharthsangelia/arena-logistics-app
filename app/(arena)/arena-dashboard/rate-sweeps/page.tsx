@@ -48,15 +48,15 @@ export default async function RateSweepsPage() {
   // of config paint on the first frame; the two database reads happen inside the
   // boundaries below and never hold any of that up.
   const { isArenaMember, isArenaAdmin } = await getArenaAuth();
-  if (!isArenaMember) redirect("/dashboard");
+  if (!isArenaMember) redirect("/");
 
   const matrix = describeMatrix();
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Rate sweeps</h1>
+          <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Rate sweeps</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Every fifth night the platform asks each international vendor for the
             same {matrix.countries} countries at the same {matrix.slabs} weights,
@@ -92,7 +92,7 @@ export default async function RateSweepsPage() {
       {/* Three of these four are read straight out of lib/rateSweep/config, so
           they are already known and never wait on anything. Only the stored-rate
           count needs the database, and it is the only value that suspends. */}
-      <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <dl className="stat-strip mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="Countries" value={String(SWEEP_COUNTRIES.length)} />
         <Stat label="Weight slabs" value={String(WEIGHT_SLABS_KG.length)} />
         <Stat label="Rates stored">

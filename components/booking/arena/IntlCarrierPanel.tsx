@@ -149,13 +149,13 @@ export function IntlCarrierPanel({
       <Row label="Booking id" value={state.orderId} copyLabel="Carrier booking id" />
 
       {state.error && (
-        <div className="rounded-md border-l-2 border-red-400 bg-red-50/60 px-2.5 py-1.5 dark:border-red-600 dark:bg-red-950/20">
+        <div className="rounded-md border-l-2 border-red-400 bg-red-50/60 px-2.5 py-1.5 dark:border-red-600 dark:bg-red-950/20 v2:border-l-0">
           <p className="flex items-start gap-1.5 text-xs leading-relaxed text-red-800 dark:text-red-300">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
             <span>{state.error}</span>
           </p>
           {state.attempts > 0 && (
-            <p className="mt-1 pl-4.5 text-[10px] text-red-700/70 dark:text-red-400/70">
+            <p className="mt-1 pl-4.5 text-[10px] v2:text-xs text-red-700/70 dark:text-red-400/70">
               {state.attempts} attempt{state.attempts === 1 ? "" : "s"} so far.
               The customer&apos;s payment is untouched.
             </p>
@@ -164,7 +164,7 @@ export function IntlCarrierPanel({
       )}
 
       {state.status === "PENDING" && !hasAwb && (
-        <p className="rounded-md border-l-2 border-sky-400 bg-sky-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-sky-800 dark:border-sky-600 dark:bg-sky-950/20 dark:text-sky-300">
+        <p className="rounded-md border-l-2 border-sky-400 bg-sky-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-sky-800 dark:border-sky-600 dark:bg-sky-950/20 dark:text-sky-300 v2:border-l-0">
           The booking is queued with {state.vendorName ?? "the carrier"}. An AWB
           normally comes back within a minute; the page shows it on refresh.
         </p>
@@ -173,7 +173,7 @@ export function IntlCarrierPanel({
       {/* The one case where an empty panel needs explaining. Without this, a row
           that was never queued looks identical to one the job skipped. */}
       {state.status === "NOT_REQUIRED" && !state.autoBookEnabled && (
-        <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300">
+        <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300 v2:border-l-0">
           Automatic carrier booking is switched off, so this export was not
           queued. Book it in the vendor&apos;s panel, or use the button below to
           place it through the API for this shipment only.

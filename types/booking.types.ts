@@ -1,3 +1,4 @@
+import type { RewardsEstimateContext } from "@/lib/rewards/estimate";
 import { Client } from "@/generated/prisma";
 
 export interface AddressForm {
@@ -252,7 +253,28 @@ export interface BookingFormData {
   firstMile: ServiceOption | null;
   /** Which hub the first-mile leg routes to (label snapshot, e.g. "Dwarka, New Delhi"). */
   firstMileHubLabel?: string | null;
+
+  /**
+   * Where this booking was started from, when not a blank form: a rate card,
+   * a past shipment (Book again) or an address book entry. Only for the
+   * wizard's own wording (the banner at the top). Never read by
+   * createShipmentAction. See lib/booking/seed.ts.
+   */
+  seed?: BookingSeedOrigin | null;
+
+  /**
+   * The service picked on a rate card, carried so the Rates step can put it
+   * first as "Your rate". A preference only: its price is what the customer
+   * saw, never what is charged (the Rates step quotes again, and Pay checks
+   * again on the server).
+   */
+  seedRate?: ServiceOption | null;
 }
+
+export type BookingSeedOrigin =
+  | { kind: "rate" }
+  | { kind: "rebook"; shipmentNumber: string }
+  | { kind: "address"; label: string };
 
 export interface BookingStep {
   id: string;
@@ -287,6 +309,12 @@ export interface BookingOrgContext {
   };
 
   profileAddressComplete: boolean;
+
+  /**
+   * What the rate cards need for "Earn about ₹X". Null when the rewards
+   * program is off or this org is excluded, which hides the estimate.
+   */
+  rewards: RewardsEstimateContext | null;
 }
 
 export type ShipmentOwnerMode = "SELF" | "EXISTING_CLIENT" | "OTHER_PERSON";

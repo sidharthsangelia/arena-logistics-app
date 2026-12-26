@@ -181,7 +181,7 @@ export function CollectionsTable({
               <p className="font-mono text-sm font-medium">{row.original.shipmentNumber}</p>
               <Badge
                 variant="outline"
-                className={cn("mt-1 h-4 px-1.5 text-[10px]", shipmentStatus?.className)}
+                className={cn("mt-1 h-4 px-1.5 text-[10px] v2:text-xs", shipmentStatus?.className)}
               >
                 {shipmentStatus?.label ?? row.original.shipmentStatus}
               </Badge>
@@ -215,7 +215,7 @@ export function CollectionsTable({
               <p
                 className={cn(
                   "text-sm font-semibold tabular-nums",
-                  collection.owed > 0 ? "text-amber-700" : "text-muted-foreground",
+                  collection.owed > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
                 )}
               >
                 {formatMoney(collection.owed, collection.currency)}
@@ -392,13 +392,13 @@ export function CollectionsTable({
             <div className="ml-auto flex items-center gap-4 text-xs">
               <span className="text-muted-foreground">
                 Owed{" "}
-                <span className="font-medium tabular-nums text-amber-700">
+                <span className="font-medium tabular-nums text-amber-700 dark:text-amber-400">
                   {formatMoney(totalOwed, currency)}
                 </span>
               </span>
               <span className="text-muted-foreground">
                 Collected{" "}
-                <span className="font-medium tabular-nums text-emerald-700">
+                <span className="font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                   {formatMoney(totalCollected, currency)}
                 </span>
               </span>

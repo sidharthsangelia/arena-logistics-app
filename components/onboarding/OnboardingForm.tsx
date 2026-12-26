@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
  
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { useDebounce } from "@/hooks/useDebounce";
 import { checkSlugAvailability, createOrgAction } from "@/actions/onboarding/onboarding.action";
 
@@ -75,6 +76,7 @@ function handleSubmit(e: React.FormEvent) {
         });
       }
 
+      toast.success("Your workspace is ready");
       router.push(result.redirectUrl);
       router.refresh();
     } catch (error) {

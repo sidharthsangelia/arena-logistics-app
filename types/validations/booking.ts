@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { uploadedFileUrl } from "@/lib/security/uploadUrl";
 import { CompanyKind, KycDocType } from "@/generated/prisma";
 
 // ─────────────────────────────────────────────
@@ -6,7 +7,7 @@ import { CompanyKind, KycDocType } from "@/generated/prisma";
 // ─────────────────────────────────────────────
 
 export const fileMetaSchema = z.object({
-  fileUrl: z.string().url(),
+  fileUrl: uploadedFileUrl,
   fileKey: z.string().min(1),
   fileName: z.string().min(1),
   fileSize: z.number().int().positive(),

@@ -345,7 +345,7 @@ export function missingExportFields(
  * ── THE RULE, AND WHAT IT REPLACED ──────────────────────────────────────────
  * An earlier version demanded an IEC and an AD code on EVERY export, on the
  * belief that Shipmozo rejected consignments without them. It does not:
- * vendor-api-docs/shipmozo.json marks none of the 42 fields on
+ * docs/vendor-api-docs/shipmozo.json marks none of the 42 fields on
  * international-push-order as required, and iec_number, ad_code and lut_number
  * all default to empty. That mistaken rule blocked every international booking
  * Arena had, which is what this function exists to correct.

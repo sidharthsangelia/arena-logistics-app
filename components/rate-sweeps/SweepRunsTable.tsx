@@ -52,7 +52,7 @@ export function SweepRunsTable({ runs }: { runs: SweepRunRow[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
       <Table>
         <TableHeader>
           <TableRow>

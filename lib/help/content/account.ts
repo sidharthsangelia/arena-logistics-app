@@ -1,5 +1,6 @@
 import "server-only";
 
+import { rewardsSwitchOn } from "@/lib/rewards/switch";
 import type { HelpArticle } from "../types";
 
 export const accountArticles: HelpArticle[] = [
@@ -167,8 +168,8 @@ export const accountArticles: HelpArticle[] = [
     order: 4,
     audiences: ["standard"],
     routes: [{ scope: "tenant", path: "/addressbook" }],
-    keywords: ["addresses", "saved address", "receiver", "consignee", "pickup address", "primary"],
-    updated: "2026.11.21",
+    keywords: ["addresses", "saved address", "receiver", "consignee", "pickup address", "primary", "search", "find address", "ship to"],
+    updated: "2026.12.26",
     related: ["book-international"],
     blocks: [
       {
@@ -189,6 +190,8 @@ export const accountArticles: HelpArticle[] = [
         type: "list",
         items: [
           "**Add** an address from the page, or save one while booking with the **Save this address** button under the fields.",
+          "**Search** at the top filters by name, contact, street or country, so a long book stays quick to use.",
+          "**Ship to this address**, in the menu on a delivery or other address, starts a booking with it as the receiver.",
           "**Set as primary** puts an address first in its list.",
           "**Edit** and **Delete** are on each card. Deleting never changes shipments you have already booked.",
         ],
@@ -239,8 +242,8 @@ export const accountArticles: HelpArticle[] = [
     order: 6,
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/notifications" }],
-    keywords: ["bell", "inbox", "alerts", "email", "updates", "milestone"],
-    updated: "2026.11.21",
+    keywords: ["bell", "inbox", "alerts", "email", "updates", "milestone", "rewards", "points"],
+    updated: "2026.12.25",
     related: ["shipment-statuses", "shipping-labels"],
     blocks: [
       {
@@ -255,6 +258,9 @@ export const accountArticles: HelpArticle[] = [
           "Progress of a door pickup, from collection to arrival at our hub.",
           "Your shipping label being ready to print.",
           "Messages our team sends you directly.",
+          ...(rewardsSwitchOn()
+            ? ["Reward points: points unlocking, points used, bonuses, tier changes and points about to expire. These are also emailed to your account's email address, with a weekly summary on Mondays."]
+            : []),
         ],
       },
       {

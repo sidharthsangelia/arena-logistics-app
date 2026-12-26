@@ -27,7 +27,10 @@ import {
   isValidEwayBillNumber,
   needsEwayBillNumber,
   normaliseEwayBillNumber,
+  missingDomesticDocs,
+  domesticDocRequirement,
 } from "@/lib/booking/domesticDocs";
+import { serviceSchema } from "@/types/booking.schema";
 import type { BookingFormData, CargoBox } from "@/types/booking.types";
 
 // ---------------------------------------------------------------------------
@@ -131,5 +134,32 @@ describe("needsEwayBillNumber", () => {
   it("ignores a number entered below the threshold", () => {
     // Nothing is owed, so nothing is outstanding, whatever is in the field.
     assert.equal(needsEwayBillNumber(subject(1_000, "nonsense")), false);
+  });
+});
+
+describe("a service that needs the invoice", () => {
+  const north = { vendorId: "delipack", courierId: "delipack-north" } as never;
+  const b2b = { vendorId: "delipack", courierId: "delipack-b2b" } as never;
+  const invoice = { url: "u", key: "k", fileName: "inv.pdf", fileSize: 1, mimeType: "application/pdf" } as never;
+  const docs = (taxInvoice: unknown = null) =>
+    ({ taxInvoice, deliveryChallan: null, eWayBill: null }) as never;
+
+  it("asks an individual sender for the invoice only on that service", () => {
+    const base = { consignor: {} as never, consignee: {} as never, boxes: boxesWorth(1_000) };
+    assert.deepEqual(missingDomesticDocs({ ...base, domesticDocs: docs(), selectedService: north }), ["taxInvoice"]);
+    assert.equal(domesticDocRequirement({ ...base, selectedService: north }).invoiceForService, true);
+    assert.deepEqual(missingDomesticDocs({ ...base, domesticDocs: docs(), selectedService: b2b }), []);
+    assert.deepEqual(missingDomesticDocs({ ...base, domesticDocs: docs(invoice), selectedService: north }), []);
+  });
+
+  it("blocks the service step until the invoice is uploaded", () => {
+    const pick = (selectedService: unknown, taxInvoice: unknown = null) =>
+      serviceSchema.safeParse({
+        selectedService: { productCode: "x", productName: "Delhivery", vendorName: "Delipack", transitDays: 2, price: 1, currency: "INR", ...(selectedService as object) },
+        domesticDocs: { taxInvoice },
+      }).success;
+    assert.equal(pick(north), false);
+    assert.equal(pick(north, invoice), true);
+    assert.equal(pick(b2b), true);
   });
 });

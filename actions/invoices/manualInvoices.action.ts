@@ -89,6 +89,7 @@ import {
   uploadManualInvoicePdf,
 } from "@/lib/invoices/manual/pdf/render";
 import { sendManualInvoiceEmail } from "@/lib/invoices/manual/email";
+import { ensureManualInvoicePdf } from "@/lib/invoices/manual/pdf/ensure";
 
 const ARENA_PATH = "/arena-dashboard/invoices";
 const TENANT_PATH = "/invoices";
@@ -2064,9 +2065,12 @@ export async function emailManualInvoiceAction(
       include: { billingParty: true },
     });
     if (!invoice) return { ok: false, error: "That invoice no longer exists." };
-    if (invoice.status === ManualInvoiceStatus.DRAFT || !invoice.fileUrl) {
+    if (invoice.status === ManualInvoiceStatus.DRAFT) {
       return { ok: false, error: "Issue the invoice before sending it." };
     }
+    // A bulk-imported invoice has no PDF until somebody needs one. Sending it
+    // is needing one.
+    const pdf = await ensureManualInvoicePdf(invoice.id);
 
     const to = (toOverride ?? invoice.billingParty.email ?? "").trim();
     if (!to) {
@@ -2084,8 +2088,8 @@ export async function emailManualInvoiceAction(
       currency: invoice.currency,
       dueDate: invoice.dueDate,
       docType: invoice.docType,
-      fileUrl: invoice.fileUrl,
-      fileName: invoice.fileName ?? "invoice.pdf",
+      fileUrl: pdf.fileUrl,
+      fileName: pdf.fileName,
     });
 
     if (!sent) {

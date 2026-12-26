@@ -45,6 +45,7 @@ import {
 } from "@/lib/delipack/trackShape";
 import {
   delipackAccountLabel,
+  delipackAccountRequiresInvoiceCopy,
   isDelipackAccountKey,
 } from "@/lib/delipack/accountKeys";
 import { collapseSourcingAccounts } from "@/lib/rates/sourcingAccounts";
@@ -426,4 +427,11 @@ it("arena keeps Delipack on its own card; customers see it merged into Delhivery
   });
   assert.equal(arena.length, 2);
   assert.ok(arena.some((g) => g.best.vendorId === "delipack" && g.alternatives.length === 0));
+});
+
+it("only the North account needs the invoice file on a manifest", () => {
+  assert.equal(delipackAccountRequiresInvoiceCopy("delipack-north"), true);
+  assert.equal(delipackAccountRequiresInvoiceCopy("delipack-b2b"), false);
+  assert.equal(delipackAccountRequiresInvoiceCopy("aramex-main"), false);
+  assert.equal(delipackAccountRequiresInvoiceCopy(null), false);
 });

@@ -85,6 +85,7 @@ function fmtDate(date: Date | null) {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   }).format(new Date(date));
 }
 
@@ -231,7 +232,6 @@ export default function SendQuoteDialog({
         to: to.trim(),
         subject: subject.trim(),
         body: body.trim(),
-        pdfUrl: quote.pdfUrl!,
         markAsSent,
       });
 
@@ -318,7 +318,7 @@ export default function SendQuoteDialog({
 
           {/* To */}
           <div className="space-y-1.5">
-            <Label htmlFor="to" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <Label htmlFor="to" className="text-xs font-medium text-muted-foreground uppercase tracking-wide v2:normal-case v2:tracking-normal">
               To
             </Label>
             <div className="relative">
@@ -339,7 +339,7 @@ export default function SendQuoteDialog({
 
           {/* Subject */}
           <div className="space-y-1.5">
-            <Label htmlFor="subject" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <Label htmlFor="subject" className="text-xs font-medium text-muted-foreground uppercase tracking-wide v2:normal-case v2:tracking-normal">
               Subject
             </Label>
             <Input
@@ -378,7 +378,7 @@ export default function SendQuoteDialog({
                   : "No PDF, generate one first"}
               </p>
               {hasPdf && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] v2:text-xs text-muted-foreground">
                   Delivered as a download link in the email
                 </p>
               )}
@@ -404,7 +404,7 @@ export default function SendQuoteDialog({
 
           {/* Body textarea */}
           <div className="space-y-1.5">
-            <Label htmlFor="body" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <Label htmlFor="body" className="text-xs font-medium text-muted-foreground uppercase tracking-wide v2:normal-case v2:tracking-normal">
               Message
             </Label>
             <Textarea

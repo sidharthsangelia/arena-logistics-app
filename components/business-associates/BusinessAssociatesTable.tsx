@@ -70,20 +70,20 @@ export default function BusinessAssociatesTable({
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <TooltipProvider delayDuration={200}>
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="text-xs uppercase tracking-wide">
+                <TableHead className="text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
                   Organisation
                 </TableHead>
-                <TableHead className="text-xs uppercase tracking-wide">
+                <TableHead className="text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
                   Plan
                 </TableHead>
 
                 {canSeeMoney && (
-                  <TableHead className="text-right text-xs uppercase tracking-wide">
+                  <TableHead className="text-right text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
                     <Tooltip>
                       <TooltipTrigger className="cursor-default">
                         Markup
@@ -96,13 +96,13 @@ export default function BusinessAssociatesTable({
                   </TableHead>
                 )}
 
-                <TableHead className="text-right text-xs uppercase tracking-wide">
+                <TableHead className="text-right text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
                   Clients
                 </TableHead>
-                <TableHead className="text-right text-xs uppercase tracking-wide">
+                <TableHead className="text-right text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
                   Quotes
                 </TableHead>
-                <TableHead className="text-xs uppercase tracking-wide">
+                <TableHead className="text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal">
                   Joined
                 </TableHead>
                 <TableHead className="w-8" />

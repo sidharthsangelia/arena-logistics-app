@@ -21,7 +21,7 @@
 
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/utils/db";
-import type { ShipmentStatus, OrgPlan } from "@/generated/prisma";
+import type { ShipmentStatus, OrgPlan, ShipmentMode } from "@/generated/prisma";
 import { resolveLowBalanceThreshold } from "@/utils/wallet/config";
 
 const ARENA_DASHBOARD_TTL_SECONDS = 30;
@@ -56,6 +56,7 @@ export interface ArenaDashboardStats {
   recentShipments: {
     id: string;
     shipmentNumber: string;
+    mode: ShipmentMode;
     status: ShipmentStatus;
     quotedTotal: number | null;
     currency: string;
@@ -82,7 +83,13 @@ async function computeArenaDashboardStats(): Promise<ArenaDashboardStats> {
   last30.setDate(last30.getDate() - 30);
   const last90 = new Date(now);
   last90.setDate(last90.getDate() - 90);
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  // Midnight on the 1st in India. The server runs in UTC, whose month starts
+  // five and a half hours later.
+  const IST_OFFSET_MS = 5.5 * 3_600_000;
+  const istNow = new Date(now.getTime() + IST_OFFSET_MS);
+  const startOfMonth = new Date(
+    Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), 1) - IST_OFFSET_MS,
+  );
 
   const [
     statusGroups,
@@ -114,6 +121,7 @@ async function computeArenaDashboardStats(): Promise<ArenaDashboardStats> {
       select: {
         id: true,
         shipmentNumber: true,
+        mode: true,
         status: true,
         quotedTotal: true,
         currency: true,
@@ -292,6 +300,7 @@ async function computeArenaDashboardStats(): Promise<ArenaDashboardStats> {
     recentShipments: recentShipmentsRaw.map((s) => ({
       id: s.id,
       shipmentNumber: s.shipmentNumber,
+      mode: s.mode,
       status: s.status,
       quotedTotal: s.quotedTotal != null ? Number(s.quotedTotal) : null,
       currency: s.currency,
@@ -315,6 +324,6 @@ async function computeArenaDashboardStats(): Promise<ArenaDashboardStats> {
  */
 export const getArenaDashboardStats = unstable_cache(
   computeArenaDashboardStats,
-  ["arena-dashboard-stats"],
+  ["arena-dashboard-stats-v2"],
   { revalidate: ARENA_DASHBOARD_TTL_SECONDS },
 );

@@ -123,7 +123,7 @@ export function FirstMilePickupBooking(props: Props) {
           />
         )}
         {booked.bookedAt && <Row label="Booked" value={booked.bookedAt} />}
-        <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground/70">
+        <p className="pt-1 text-[10px] v2:text-xs leading-relaxed text-muted-foreground/70">
           Status updates arrive automatically from Shipmozo and advance the
           pickup leg below.
         </p>

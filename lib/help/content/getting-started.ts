@@ -20,7 +20,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/" }],
     keywords: ["overview", "dashboard", "home", "start", "introduction", "tour"],
-    updated: "2026.11.21",
+    updated: "2026.12.26",
     related: ["first-shipment", "book-international", "book-domestic"],
     blocks: [
       {
@@ -54,9 +54,9 @@ export const gettingStartedArticles: HelpArticle[] = [
         type: "list",
         items: [
           "**Finish setting up** appears until your profile, documents and wallet are ready, then disappears on its own.",
-          "**Alerts** at the top warn you when your wallet balance is running low or a document on file is about to expire.",
-          "**Shipment counts** show what is moving, what needs your attention and what was delivered this month.",
-          "**Recent shipments** lists your latest bookings. Click one to open it.",
+          "**The strip of figures** shows your wallet balance, what is on the way and what was delivered this month.",
+          "**Needs you** lists what is waiting on you, such as a low balance or a missing document, each with a button to sort it out.",
+          "**On the way** lists your shipments in motion and how far along each one is. Click one to open it.",
           "**Wallet activity** shows your latest top-ups and charges.",
           "The wallet balance and the notification bell stay at the top right of every page.",
         ],
@@ -152,8 +152,8 @@ export const gettingStartedArticles: HelpArticle[] = [
       { scope: "arena", path: "/help/[slug]" },
       { scope: "arena", path: "/help/whats-new" },
     ],
-    keywords: ["search", "shortcut", "command", "palette", "docs", "documentation", "changelog", "updates"],
-    updated: "2026.11.21",
+    keywords: ["search", "shortcut", "command", "palette", "docs", "documentation", "changelog", "updates", "copy", "question mark"],
+    updated: "2026.12.26",
     blocks: [
       { type: "heading", text: "Search from anywhere" },
       {
@@ -164,6 +164,15 @@ export const gettingStartedArticles: HelpArticle[] = [
       {
         type: "p",
         text: "The [[button:?]] button at the top right opens the guide for the current screen in a side panel. Your work stays where it is underneath.",
+      },
+      {
+        type: "p",
+        text: "Steps that need a decision, such as customs category, weight or which documents to upload, have their own small [[button:?]] beside the heading. It opens just that guide, so you can read it without leaving the booking.",
+      },
+      { type: "heading", text: "Copy a number" },
+      {
+        type: "p",
+        text: "Shipment numbers, tracking numbers and invoice numbers have a copy icon beside them. Click it and the number is ready to paste into an email or a carrier's site.",
       },
       { type: "heading", text: "What's new" },
       {

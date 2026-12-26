@@ -82,6 +82,7 @@ import {
   speedoPostProviderCatalogue,
 } from "@/lib/speedopost/client";
 import { speedoPostServiceName } from "@/lib/speedopost/courierCatalogue";
+import { SPEEDOPOST_SEGMENTS } from "@/lib/speedopost/rateShape";
 import type { SpeedoPostCreateOrderData } from "@/lib/speedopost/types";
 
 import {
@@ -107,6 +108,8 @@ import {
 } from "./speedopost.booking.mapper";
 
 const VENDOR_ID = "speedopost";
+/** Seconds between registering a new pickup warehouse and the first order from it. */
+const PICKUP_POINT_SETTLE_SECONDS = 60;
 
 /**
  * Their own identifier for us, required on every order and explained nowhere.
@@ -194,7 +197,10 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
 
     try {
       const created = await createWarehouse(payload);
-      return { pickupPointId: created.warehouseName };
+      // A pause before the first order from a freshly made warehouse, as with
+      // Delipack: an order sent the moment the warehouse exists risks reaching
+      // a courier that has not been told about it yet. The job sleeps durably.
+      return { pickupPointId: created.warehouseName, settleSeconds: PICKUP_POINT_SETTLE_SECONDS };
     } catch (err) {
       // What SpeedoPost does when a warehouse name is registered twice is
       // undocumented and untested (speedopostBooking.md §6, question 4). If the
@@ -233,7 +239,12 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
     // should not stall on a field it can rebuild.
     const warehouseName = pickupPointId?.trim() || speedoPostWarehouseName(request);
 
-    const provider = await this.lookupProvider(courierId);
+    // B2B only: Arena quotes and books SpeedoPost's freight network alone
+    // (owner, 2026-12-22; SPEEDOPOST_SEGMENTS), so every code we sell is a B2B
+    // order. No provider-list round trip: that list is incomplete and was the
+    // reason a paid booking failed. CreateOrder refuses a code it does not
+    // know, and a refusal creates nothing.
+    const orderType = SPEEDOPOST_SEGMENTS[0];
     const slot = speedoPostPickupSlot(new Date());
 
     let payload;
@@ -242,7 +253,7 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
         request,
         warehouseName,
         courierId,
-        orderType: provider.orderType,
+        orderType,
         clientCode: CLIENT_CODE,
         // The same IST day the pickup will be asked for, NOT the booking date.
         // A retry days later would otherwise send a pickupDate already in the
@@ -285,7 +296,7 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
         `SpeedoPost accepted the order for ${request.displayReference} but returned no waybill we could read. ` +
           `The order is likely to exist at their end. Do not re-drive this booking: find it in the SpeedoPost panel ` +
           `and record the AWB by hand. Response was: ${JSON.stringify(data)?.slice(0, 400)}`,
-        { retriable: false },
+        { retriable: false, outcomeUnknown: true },
       );
     }
 
@@ -323,7 +334,10 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
     if (courierId) {
       try {
         const provider = await this.lookupProvider(courierId);
-        courierName = speedoPostServiceName(provider.name, provider.orderType);
+        // An unlisted code comes back nameless (see lookupProvider).
+        courierName = provider.name
+          ? speedoPostServiceName(provider.name, provider.orderType)
+          : null;
       } catch {
         // A name is a label on a notification. Failing an assigned, waybilled
         // booking to go and fetch one would be the wrong trade.
@@ -540,6 +554,16 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
     }
 
     const provider = catalogue.get(courierId.trim());
+    // Their ServiceProvider list is not complete: on 2026-12-22 EstimatedRate
+    // offered 37360 "DELHIVERY B2B 6CFT", which the list does not carry, and
+    // the booking was refused here although the customer had paid for it. The
+    // list is only needed for the order type, and a code we quoted can only
+    // have come from a segment we price. With one segment priced, that is the
+    // order type; CreateOrder still refuses a code it truly does not know,
+    // and a refusal creates nothing.
+    if (!provider && SPEEDOPOST_SEGMENTS.length === 1) {
+      return { code: courierId.trim(), name: "", orderType: SPEEDOPOST_SEGMENTS[0] };
+    }
     if (!provider) {
       throw new BookingAdapterError(
         VENDOR_ID,
@@ -612,7 +636,7 @@ export class SpeedoPostBookingAdapter extends BaseBookingAdapter {
       `SpeedoPost did not complete the order and did not say why: ${message}. ` +
         `They publish no way to ask whether the order landed, so this will NOT be retried automatically. ` +
         `Check the SpeedoPost panel before re-driving this booking, or a second parcel will be created.`,
-      { retriable: false, cause: err },
+      { retriable: false, cause: err, outcomeUnknown: true },
     );
   }
 }

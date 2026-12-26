@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Save, X } from "lucide-react";
+import { toast } from "sonner";
 import { createClientAction } from "@/actions/clients.action";
 import { clientSchema } from "@/lib/validations/clients.schema";
 import type { ClientSearchResult } from "@/actions/clientSrearch.action";
@@ -144,8 +145,10 @@ export default function AddClientForm({
       const result = await createClientAction(parsed.data);
       if (!result.success) {
         setError(result.message);
+        toast.error("Client not added", { description: result.message });
         return;
       }
+      toast.success("Client added", { description: "They are selected for this quote." });
       onSaved(result.client);
     });
   };

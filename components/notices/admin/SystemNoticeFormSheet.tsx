@@ -306,7 +306,7 @@ function NoticeForm({
             <Eye className="h-3.5 w-3.5" />
             Preview
           </div>
-          <div className="overflow-hidden rounded-lg border">
+          <div className="overflow-hidden rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
             <NoticeBanner
               notice={previewNotice}
               inert
@@ -359,7 +359,7 @@ function NoticeForm({
             <Label className="text-xs">Message</Label>
             <span
               className={cn(
-                "text-[11px] tabular-nums",
+                "text-[11px] v2:text-xs tabular-nums",
                 form.message.length > MESSAGE_MAX
                   ? "text-destructive"
                   : "text-muted-foreground",

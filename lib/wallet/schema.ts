@@ -73,6 +73,8 @@ export const walletAdjustmentSchema = z.object({
   reason,
   /** Bank UTR, cheque number, UPI reference. Optional but strongly encouraged. */
   reference: optionalShortText(120, "Keep the reference under 120 characters"),
+  /** A credit that is money the customer paid, not a correction (rewards top-up bonus). */
+  customerPayment: z.boolean().optional().default(false),
 });
 
 export type WalletAdjustmentInput = z.infer<typeof walletAdjustmentSchema>;

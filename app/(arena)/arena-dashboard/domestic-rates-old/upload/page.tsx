@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
 
  
 
@@ -90,6 +91,14 @@ export default function DomesticRatesPage() {
           }
         );
 
+        // A refusal has no status to wait for, so stop asking.
+        if (res.status === 401 || res.status === 403) {
+          clearInterval(interval);
+          toast.error("You no longer have access to this upload");
+          return;
+        }
+        if (!res.ok) return;
+
         const data = await res.json();
 
         setJob(data);
@@ -99,6 +108,11 @@ export default function DomesticRatesPage() {
           data.status === "failed"
         ) {
           clearInterval(interval);
+          if (data.status === "done") {
+            toast.success("Rate sheet ready to review", { description: "It is staged, not live yet." });
+          } else {
+            toast.error("Rate sheet could not be read", { description: data.error ?? undefined });
+          }
         }
       } catch (err) {
         console.error(err);
@@ -109,7 +123,7 @@ export default function DomesticRatesPage() {
   }, [jobId]);
 
   return (
-    <div className="mx-auto max-w-4xl p-6">
+    <div className="mx-auto max-w-4xl p-6 v2:lg:px-8">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -177,20 +191,19 @@ export default function DomesticRatesPage() {
                   });
 
                 setJobId(result.jobId);
+                toast.success("Rate sheet uploaded", { description: "Reading it now. This page shows the progress." });
               } catch (error) {
                 console.error(error);
-                alert(
-                  error instanceof Error
-                    ? error.message
-                    : "Upload failed"
-                );
+                toast.error("Rate sheet not submitted", {
+                  description: error instanceof Error ? error.message : "Please try again.",
+                });
               } finally {
                 setLoading(false);
               }
             }}
             onUploadError={(err) => {
               setLoading(false);
-              alert(err.message);
+              toast.error("Rate sheet not uploaded", { description: err.message });
             }}
           />
 

@@ -53,7 +53,7 @@ export function AccountsTableSkeleton({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border">
+      <div className="rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <Table
           className="table-fixed"
           containerClassName="overflow-x-clip rounded-lg"
@@ -64,7 +64,7 @@ export function AccountsTableSkeleton({
                 <TableHead
                   key={column}
                   className={cn(
-                    "text-xs uppercase tracking-wide",
+                    "text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal",
                     ACCOUNT_COLUMN_LAYOUT[column].head,
                   )}
                 >

@@ -373,7 +373,7 @@ async function main() {
 
   for (const [name, data] of samples) {
     for (const variant of variants) {
-      const out = `./${name}-${variant}.pdf`;
+      const out = `./docs/samples/${name}-${variant}.pdf`;
       const buffer = await renderToBuffer(
         <TaxInvoiceDocument data={data} variant={variant} />,
       );

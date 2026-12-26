@@ -116,6 +116,7 @@ function formatDate(date: Date): string {
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -299,7 +300,7 @@ export function DocumentManager({
                 {label.length > 0 && (
                   <span
                     className={cn(
-                      "text-[10px] tabular-nums",
+                      "text-[10px] v2:text-xs tabular-nums",
                       label.trim().length > LABEL_MAX_LENGTH
                         ? "text-destructive"
                         : "text-muted-foreground",
@@ -325,7 +326,7 @@ export function DocumentManager({
                 )}
               />
               {showLabelError && (
-                <p id="doc-label-error" className="flex items-center gap-1 text-[11px] text-destructive">
+                <p id="doc-label-error" className="flex items-center gap-1 text-[11px] v2:text-xs text-destructive">
                   <AlertCircle className="h-3 w-3 shrink-0" />
                   {labelError}
                 </p>
@@ -344,7 +345,7 @@ export function DocumentManager({
                 <Label htmlFor="visible-toggle" className="text-xs font-medium">
                   {visibleToClient ? "Visible to client" : "Internal only"}
                 </Label>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] v2:text-xs text-muted-foreground">
                   {visibleToClient
                     ? "The client will see this document."
                     : "Hidden from the client portal."}
@@ -447,13 +448,13 @@ export function DocumentManager({
               )}
             </div>
             {fileError && (
-              <p className="flex items-center gap-1 text-[11px] text-destructive">
+              <p className="flex items-center gap-1 text-[11px] v2:text-xs text-destructive">
                 <AlertCircle className="h-3 w-3 shrink-0" />
                 {fileError}
               </p>
             )}
             {showFileRequiredError && (
-              <p className="flex items-center gap-1 text-[11px] text-destructive">
+              <p className="flex items-center gap-1 text-[11px] v2:text-xs text-destructive">
                 <AlertCircle className="h-3 w-3 shrink-0" />
                 Select a file to upload.
               </p>
@@ -483,7 +484,7 @@ export function DocumentManager({
           {uploading && (
             <div className="space-y-1.5">
               <Progress value={progress} className="h-1.5" />
-              <p className="text-right text-[11px] text-muted-foreground">
+              <p className="text-right text-[11px] v2:text-xs text-muted-foreground">
                 Uploading… {progress}%
               </p>
             </div>
@@ -528,11 +529,11 @@ export function DocumentManager({
                           <p className="truncate text-xs font-medium text-foreground">
                             {doc.label}
                           </p>
-                          <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
+                          <Badge variant="secondary" className="h-4 px-1.5 text-[10px] v2:text-xs font-normal">
                             {doc.docType.replaceAll("_", " ")}
                           </Badge>
                         </div>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[10px] v2:text-xs text-muted-foreground">
                           {doc.fileName} · {formatBytes(doc.fileSize)} · {formatDate(doc.uploadedAt)}
                         </p>
                       </div>

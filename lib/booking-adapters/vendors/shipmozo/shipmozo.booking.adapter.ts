@@ -165,6 +165,8 @@ export class ShipmozoBookingAdapter extends BaseBookingAdapter {
     await this.call(() => cancelOrder(vendorOrderId));
   }
 
+  override readonly canFindExistingOrder = true;
+
   async findExistingOrder(reference: string): Promise<ExistingOrder | null> {
     // push-order carries `order_id: reference`, so Shipmozo's handle for one of
     // our orders is our own reference. getOrderDetail swallows its own errors.

@@ -4,7 +4,7 @@
  * Raw shapes for the Aramex Shipment Tracking API.
  *
  * Source: POST https://ws.aramex.net/ShippingAPI.V2/Tracking/Service_1_0.svc/json/TrackShipments
- * and vendor-api-docs/Aramex/shipments-tracking-api-manual.pdf.
+ * and docs/vendor-api-docs/Aramex/shipments-tracking-api-manual.pdf.
  *
  * ── THESE SHAPES WERE WRONG AND ARE NOW RIGHT ───────────────────────────────
  * The first version of this file was written against the tracking manual's

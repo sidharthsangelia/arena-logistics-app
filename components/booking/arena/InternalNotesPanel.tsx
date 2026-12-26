@@ -4,6 +4,7 @@ import React from "react";
  
 
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { updateInternalNotes } from "@/actions/book/companySideBookings.action";
@@ -31,15 +32,17 @@ export function InternalNotesPanel({ shipmentId, initialNotes }: Props) {
     setSaving(false);
     if (result.success) {
       setSaved(true);
+      toast.success("Notes saved", { description: "Only Arena staff can see them." });
       setTimeout(() => setSaved(false), 3000);
     } else {
       setError(result.message);
+      toast.error("Notes not saved", { description: result.message });
     }
   }
 
   return (
     <div className="space-y-3">
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[10px] v2:text-xs text-muted-foreground">
           Visible to ops only. Not shown to tenants.
         </p>
         <Textarea

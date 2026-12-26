@@ -67,7 +67,7 @@ export default async function RateSweepDetailPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { isArenaMember, isArenaAdmin } = await getArenaAuth();
-  if (!isArenaMember) redirect("/dashboard");
+  if (!isArenaMember) redirect("/");
 
   const { id } = await params;
   const query = await searchParams;
@@ -86,7 +86,7 @@ export default async function RateSweepDetailPage({
   const cmpWeight = firstString(query.cmpWeight) ?? "5";
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <Link
         href="/arena-dashboard/rate-sweeps"
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -238,7 +238,7 @@ async function SweepHero({
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
             Sweep of{" "}
             {new Date(run.startedAt).toLocaleString("en-IN", {
               day: "numeric",
@@ -269,7 +269,7 @@ async function SweepHero({
         </div>
       </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <dl className="stat-strip mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="Status" value={titleCase(run.status)} />
         <Stat
           label="Lanes reported"

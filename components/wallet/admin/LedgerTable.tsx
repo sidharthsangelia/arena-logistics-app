@@ -66,10 +66,10 @@ const STATUS_LABELS: Record<WalletTxnStatus, string> = {
 };
 
 const STATUS_CHIP: Record<WalletTxnStatus, string> = {
-  SUCCESS: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  PENDING: "bg-amber-50 text-amber-700 border-amber-200",
-  FAILED: "bg-red-50 text-red-700 border-red-200",
-  REVERSED: "bg-slate-100 text-slate-600 border-slate-200",
+  SUCCESS: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900",
+  PENDING: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900",
+  FAILED: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900",
+  REVERSED: "bg-muted text-muted-foreground border-border",
 };
 
 const STATUS_HINT: Record<WalletTxnStatus, string> = {
@@ -239,13 +239,13 @@ export function LedgerTable({
               {txn.shipmentNumber && (
                 <Link
                   href={`/arena-dashboard/bookings/${txn.shipmentId}`}
-                  className="font-mono text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+                  className="font-mono text-[11px] v2:text-xs text-muted-foreground underline-offset-2 hover:underline"
                 >
                   {txn.shipmentNumber}
                 </Link>
               )}
               {txn.notes && !txn.shipmentNumber && (
-                <p className="max-w-70 truncate text-[11px] text-muted-foreground" title={txn.notes}>
+                <p className="max-w-70 truncate text-[11px] v2:text-xs text-muted-foreground" title={txn.notes}>
                   {txn.notes}
                 </p>
               )}
@@ -270,7 +270,7 @@ export function LedgerTable({
                 txn.status !== "SUCCESS"
                   ? "text-muted-foreground"
                   : isCredit
-                    ? "text-emerald-700"
+                    ? "text-emerald-700 dark:text-emerald-400"
                     : "text-foreground",
               )}
             >
@@ -486,7 +486,7 @@ export function LedgerTable({
               <div className="ml-auto flex flex-wrap items-center gap-4 text-xs">
                 <span className="text-muted-foreground">
                   In{" "}
-                  <span className="font-medium tabular-nums text-emerald-700">
+                  <span className="font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(filteredIn, currency)}
                   </span>
                 </span>
@@ -501,7 +501,7 @@ export function LedgerTable({
                   <span
                     className={cn(
                       "font-medium tabular-nums",
-                      filteredNet >= 0 ? "text-emerald-700" : "text-red-700",
+                      filteredNet >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400",
                     )}
                   >
                     {filteredNet < 0 ? "−" : ""}

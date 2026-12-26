@@ -8,8 +8,13 @@ import {
   Loader2,
   AlertTriangle,
   ExternalLink,
+  Gift,
+  Coins,
+  Ticket,
 } from "lucide-react";
 import { useForm, type Path } from "react-hook-form";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -36,8 +41,10 @@ import {
 import { isCompanyParty } from "@/lib/booking/domesticDocs";
 
 import ProgressSteps from "./ProgessSteps";
+import { BookingRailV2 } from "./BookingRailV2";
 import ModeStep from "./steps/ModeStep";
-import ReviewStep from "./steps/ReviewStep";
+import ReviewStep, { firstMileChargeOf } from "./steps/ReviewStep";
+import { computeCheckout, type CouponChoice } from "@/lib/rewards/checkout";
 import KycStep from "./steps/KycStep";
 import ServiceSelectionStep from "./steps/ServiceStep";
 import DomesticServiceStep from "./steps/DomesticServiceStep";
@@ -45,10 +52,19 @@ import FirstMileStep from "./steps/FirstMileStep";
 import { SenderPickupStep } from "./steps/SenderPickupStep";
 import { DeliveryBillingStep } from "./steps/DeliveryBillingStep";
 import { createShipmentAction } from "@/actions/book/createShipment.action";
+import type { PriceCheckFailure } from "@/lib/booking/priceCheck";
+import { PriceChangedPanel } from "./PriceChangedPanel";
 import ShipmentDetailsStep from "./steps/ShipmentDetailStep";
 import DomesticShipmentDetailStep from "./steps/DomesticShipmentDetailStep";
 import { TopUpModal } from "@/components/wallet/TopUpModal";
 import { notifyWalletChanged } from "@/utils/wallet/events";
+import { celebrate } from "@/lib/celebrate";
+import { CountUp } from "@/components/rewards/CountUp";
+import { cn } from "@/lib/utils";
+import { useUiV2 } from "@/lib/ui/uiV2Store";
+import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
+import { brandServiceName } from "@/lib/branding/serviceName";
+import { BookingSuccessV2, type BookingSuccessSummary } from "./BookingSuccessV2";
 
 // Steps that are SELF-MANAGED rather than backed by react-hook-form: they hold
 // arrays and file metadata that are edited through updateFormData, not
@@ -100,23 +116,69 @@ const WALLET_STATUS_UNKNOWN: WalletStatus = {
 // Success screen
 // ---------------------------------------------------------------------------
 
-function SuccessScreen({
+type BookingRewardsResult = { pointsEarned: number | null; pointsUsed: number; couponDiscount: number; payAtHub: boolean };
+
+function SuccessScreen(props: {
+  shipmentNumber: string;
+  shipmentId: string;
+  paymentDeferred: boolean;
+  /** Points earned (pending), points used and the coupon (rewardsSystem.md 18.2). */
+  rewards?: BookingRewardsResult;
+  /** What was booked, captured at submit, for the new look's receipt. */
+  summary: BookingSuccessSummary | null;
+  onReset: () => void;
+}) {
+  // Only ever shown after a booking is placed, never in the server render, so
+  // the JS flag is safe here (lib/ui/uiV2Store.ts).
+  const v2 = useUiV2();
+  if (v2) {
+    return (
+      <BookingSuccessV2
+        shipmentNumber={props.shipmentNumber}
+        shipmentId={props.shipmentId}
+        paymentDeferred={props.paymentDeferred}
+        summary={props.summary}
+        rewards={props.rewards && <RewardsReceipt rewards={props.rewards} />}
+        onReset={props.onReset}
+      />
+    );
+  }
+  return <SuccessScreenV1 {...props} />;
+}
+
+function SuccessScreenV1({
   shipmentNumber,
   shipmentId,
   paymentDeferred,
+  rewards,
   onReset,
 }: {
   shipmentNumber: string;
   shipmentId: string;
   paymentDeferred: boolean;
+  rewards?: BookingRewardsResult;
   onReset: () => void;
 }) {
+  // One soft burst on arrival. The ref keeps it to one under StrictMode's
+  // double effects; a booking that saved or earned something pops a little more.
+  const fired = React.useRef(false);
+  const iconRef = React.useRef<HTMLDivElement>(null);
+  const rewarded = !!rewards && (!!rewards.pointsEarned || rewards.pointsUsed > 0 || rewards.couponDiscount > 0);
+  React.useEffect(() => {
+    if (fired.current) return;
+    fired.current = true;
+    celebrate(rewarded ? "pop" : "spark", iconRef.current);
+  }, [rewarded]);
+
   return (
     <div className="mx-auto max-w-xl py-20">
       <Card>
         <CardContent className="flex flex-col items-center py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-            <CheckCircle2 className="h-8 w-8 text-foreground" />
+          <div
+            ref={iconRef}
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/50 animate-in zoom-in-50 fade-in duration-500 dark:bg-emerald-950/40 dark:ring-emerald-950/20"
+          >
+            <CheckCircle2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
           </div>
           <h2 className="mt-6 text-xl font-semibold">Your shipment is booked</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -125,7 +187,7 @@ function SuccessScreen({
               : "We've confirmed your booking and sent it to our operations team."}
           </p>
           {paymentDeferred && (
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-700">
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               Payment due at the hub
             </div>
@@ -138,6 +200,7 @@ function SuccessScreen({
               {shipmentNumber}
             </p>
           </div>
+          {rewards && <RewardsReceipt rewards={rewards} />}
           <div className="mt-6 flex gap-3">
             <Button variant="outline" asChild>
               <a href={`/shipments/${shipmentId}`}>
@@ -149,6 +212,90 @@ function SuccessScreen({
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/** The new look's one-line receipt, from the data that was just booked. */
+/** The opening banner for a booking started from a rate, a shipment or an address. */
+function seedBannerText(seed: BookingFormData["seed"]): string | null {
+  switch (seed?.kind) {
+    case "rate":
+      return "Started from your rate. The route and boxes are filled in; add the names, addresses and what is inside. The price is checked again on Rates.";
+    case "rebook":
+      return `Copied from ${seed.shipmentNumber}. Check everything is still right; rates are quoted fresh for this booking.`;
+    case "address":
+      return `Shipping to ${seed.label}. Their address is filled in.`;
+    default:
+      return null;
+  }
+}
+
+function successSummaryOf(d: BookingFormData, netTotal: number | null, isArena: boolean): BookingSuccessSummary {
+  const domestic = d.mode === "DOMESTIC";
+  const name = d.selectedService?.productName ?? null;
+  return {
+    mode: domestic ? "DOMESTIC" : "INTERNATIONAL",
+    from: d.consignor?.city || "Origin",
+    to: (domestic ? d.consignee?.city : d.consignee?.city || d.consignee?.country) || "Destination",
+    service: name ? (isArena ? name : brandServiceName(name)) : null,
+    amount: netTotal,
+    currency: d.currency || "INR",
+    doorPickup: !!(d.pickupIncluded && d.firstMile),
+    pickupCity: (d.pickupSameAsSender ? d.consignor?.city : d.pickup?.city) ?? "",
+  };
+}
+
+/**
+ * What the booking saved and earned, as a short receipt under the shipment
+ * number. Rows appear only for what happened; amounts count up from zero.
+ */
+function RewardsReceipt({ rewards }: { rewards: BookingRewardsResult }) {
+  const saved = rewards.couponDiscount + rewards.pointsUsed;
+  const rows = [
+    rewards.couponDiscount > 0 && { key: "coupon", icon: Ticket, label: "Coupon", value: rewards.couponDiscount, minus: true },
+    rewards.pointsUsed > 0 && { key: "points", icon: Gift, label: "Paid with points", value: rewards.pointsUsed, minus: true },
+  ].filter(Boolean) as { key: string; icon: typeof Gift; label: string; value: number; minus: boolean }[];
+  if (rows.length === 0 && !rewards.pointsEarned) return null;
+
+  return (
+    <div className="mt-5 w-full max-w-sm overflow-hidden rounded-lg border text-left text-sm animate-in fade-in slide-in-from-bottom-2 duration-500">
+      {rows.length > 0 && (
+        <div className="space-y-1.5 px-4 py-3">
+          {rows.map(({ key, icon: Icon, label, value }) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                −<CountUp value={value} from={0} />
+              </span>
+            </div>
+          ))}
+          {rows.length > 1 && (
+            <div className="flex items-center justify-between gap-3 border-t pt-1.5 font-medium text-foreground">
+              <span>You saved</span>
+              <CountUp value={saved} from={0} />
+            </div>
+          )}
+        </div>
+      )}
+      {rewards.pointsEarned ? (
+        <div className={cn("flex items-start gap-3 bg-amber-50/60 px-4 py-3 dark:bg-amber-950/20", rows.length > 0 && "border-t")}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
+            <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-medium text-foreground">
+              You earn <CountUp value={rewards.pointsEarned} from={0} /> in points
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {rewards.payAtHub ? "Unlocking once it is delivered and paid." : "Unlocking on delivery."}
+            </p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -175,12 +322,23 @@ export default function BookingWizard({
     isLastStep,
     goToNextStep,
     goToPreviousStep,
+    goToStep,
     updateFormData,
     resetBooking,
   } = useBookingWizard(orgContext, initialDraft);
 
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+  // Set when Pay was refused because the carrier's price moved
+  // (createShipmentAction re-quotes at payment). Review shows old and new and
+  // the customer accepts or goes back; it is never applied without them.
+  const [priceChange, setPriceChange] = React.useState<
+    Extract<PriceCheckFailure, { kind: "PRICE_CHANGED" }> | null
+  >(null);
+  // A message to show on the step we are about to jump to. Step changes clear
+  // the banner (syncFormToStep), so it is handed over here and shown after.
+  const pendingNoticeRef = React.useRef<string | null>(null);
 
   // Read straight off form data, never held in its own state: the mode is set
   // on step 0 and every branch below is a pure consequence of it, so a second
@@ -210,7 +368,10 @@ export default function BookingWizard({
     shipmentId: string;
     shipmentNumber: string;
     paymentDeferred: boolean;
+    rewards?: BookingRewardsResult;
+    summary: BookingSuccessSummary | null;
   } | null>(null);
+  const isArenaOrg = useIsArenaOrg();
 
   // Set only when createShipmentAction fails specifically because the
   // wallet balance is too low. Holding the exact form data that was
@@ -237,6 +398,18 @@ export default function BookingWizard({
   // can't be clobbered by the RHF merge in handleNext.
   const [declarationAccepted, setDeclarationAccepted] = React.useState(false);
 
+  // Reward points chosen on the Review step. Wizard state for the same reason
+  // as the declaration: chosen against the balance shown on that screen, so it
+  // never survives a resumed draft and is cleared whenever Review is re-entered.
+  const [pointsToRedeem, setPointsToRedeem] = React.useState(0);
+  // The coupon picked or typed on Review, and whether the customer removed the
+  // auto-applied offer. Kept when Review is re-entered: a coupon is a choice
+  // about the customer, not about the numbers on the screen, and it is checked
+  // against the booking again on every render.
+  const [chosenCoupon, setChosenCoupon] = React.useState<CouponChoice | null>(null);
+  const [autoCouponDismissed, setAutoCouponDismissed] = React.useState(false);
+  const router = useRouter();
+
   // Reported up by ReviewStep's WalletPaymentSummary. Drives whether the
   // "Pay & Place Booking" button is enabled on the last step.
   const [walletStatus, setWalletStatus] = React.useState<WalletStatus>(
@@ -252,6 +425,7 @@ export default function BookingWizard({
     if (currentStepKey === STEP_KEY.REVIEW) {
       setWalletStatus(WALLET_STATUS_UNKNOWN);
       setDeclarationAccepted(false);
+      setPointsToRedeem(0);
     }
   }, [currentStepKey]);
 
@@ -286,7 +460,9 @@ export default function BookingWizard({
     // last step. Cleared before the reset so its value event finds nothing to
     // re-check.
     flaggedRef.current = null;
-    setSubmitError(null);
+    setSubmitError(pendingNoticeRef.current);
+    pendingNoticeRef.current = null;
+    setPriceChange(null);
     reset(formData);
   });
 
@@ -295,6 +471,25 @@ export default function BookingWizard({
   }, [currentStep]);
 
   // ── Submit ───────────────────────────────────────────────────────────────
+  // The review step's money: gross, coupon, points, net, points earned.
+  const reviewCheckout = React.useMemo(
+    () =>
+      formData.selectedService
+        ? computeCheckout({
+            mode: formData.mode === "DOMESTIC" ? "DOMESTIC" : "INTERNATIONAL",
+            consigneeCountry: formData.consignee?.country,
+            service: formData.selectedService,
+            firstMileCharge: firstMileChargeOf(formData),
+            rewards: orgContext.rewards,
+            markupPercent: orgContext.markupPercent,
+            chosenCoupon,
+            autoDismissed: autoCouponDismissed,
+            pointsRequested: pointsToRedeem,
+          })
+        : null,
+    [formData, orgContext.rewards, orgContext.markupPercent, chosenCoupon, autoCouponDismissed, pointsToRedeem],
+  );
+
   const handleSubmit = async (finalData: BookingFormData) => {
     // Nothing books without the declaration, including the paths that submit
     // on their own (auto-submit after an inline top-up, retry after the
@@ -309,9 +504,29 @@ export default function BookingWizard({
     submitLockRef.current = true;
 
     setSubmitError(null);
+    setPriceChange(null);
     setSubmitting(true);
     try {
-      const result = await createShipmentAction(finalData);
+      // Exactly what the review step showed, from the same pure module.
+      const sent = finalData.selectedService
+        ? computeCheckout({
+            mode: finalData.mode === "DOMESTIC" ? "DOMESTIC" : "INTERNATIONAL",
+            consigneeCountry: finalData.consignee?.country,
+            service: finalData.selectedService,
+            firstMileCharge: firstMileChargeOf(finalData),
+            rewards: orgContext.rewards,
+            markupPercent: orgContext.markupPercent,
+            chosenCoupon,
+            autoDismissed: autoCouponDismissed,
+            pointsRequested: pointsToRedeem,
+          })
+        : null;
+      const result = await createShipmentAction(finalData, {
+        pointsToRedeem: sent?.pointsUsed ?? 0,
+        coupon: sent?.coupon
+          ? { couponId: sent.coupon.offer.id, code: sent.coupon.code, expectedDiscount: sent.coupon.discount }
+          : null,
+      });
 
       if (result.success) {
         // Booking is now a real Shipment — the draft has served its purpose.
@@ -326,6 +541,8 @@ export default function BookingWizard({
           shipmentId: result.shipmentId,
           shipmentNumber: result.shipmentNumber,
           paymentDeferred: result.paymentDeferred,
+          rewards: result.rewards,
+          summary: successSummaryOf(finalData, sent?.netTotal ?? null, isArenaOrg),
         });
         return;
       }
@@ -342,14 +559,62 @@ export default function BookingWizard({
         return;
       }
 
+      if (result.priceCheck) {
+        const check = result.priceCheck;
+        if (check.kind === "PRICE_CHANGED") {
+          // The panel says it all; no second red banner under it.
+          setPriceChange(check);
+          return;
+        }
+        if (check.kind === "SERVICE_UNAVAILABLE") {
+          // Drop the choice the carrier no longer offers and take the customer
+          // to the step where they pick again, with the reason shown there.
+          const key = check.leg === "firstMile" ? STEP_KEY.FIRST_MILE : STEP_KEY.SERVICE;
+          updateFormData(
+            check.leg === "firstMile" ? { firstMile: null } : { selectedService: null },
+          );
+          const index = steps.findIndex((s) => s.key === key);
+          if (index >= 0) {
+            pendingNoticeRef.current = result.message;
+            goToStep(index);
+            return;
+          }
+        }
+        // QUOTE_FAILED falls through to the banner: try again in a minute.
+      }
+
+      if (result.couponRejected) {
+        // Nothing was charged. Drop the coupon, auto-applied ones included, so
+        // the same refusal cannot repeat, and re-read the offers.
+        setChosenCoupon(null);
+        setAutoCouponDismissed(true);
+        setPointsToRedeem(0);
+        router.refresh();
+      }
+
+      if (result.pointsRejected) {
+        // Nothing was charged. Points go back to off, so the customer picks
+        // again against the limits shown now rather than resubmitting a number
+        // the server has just refused.
+        setPointsToRedeem(0);
+        // Re-read the page's org context, which carries the points balance,
+        // so the panel offers what is actually there now. Client state, the
+        // form included, survives a refresh.
+        router.refresh();
+      }
+
       if (result.fieldErrors) {
         Object.entries(result.fieldErrors).forEach(([path, msg]) => {
           setError(path as any, { type: "server", message: msg as string });
         });
       }
       setSubmitError(result.message);
+      toast.error("Booking not placed", { description: result.message });
     } catch {
       setSubmitError("Something went wrong. Please try again.");
+      toast.error("We could not confirm your booking", {
+        description: "Check Shipments before you try again, in case it went through.",
+      });
     } finally {
       setSubmitting(false);
       submitLockRef.current = false;
@@ -361,12 +626,26 @@ export default function BookingWizard({
   // A failed save is non-fatal — we still advance; the next "Save & Next"
   // re-attempts persistence. The `draftResumed` banner is dismissed on the
   // first save so it doesn't linger past the resumed step.
+  const warnDraftNotSaved = () =>
+    toast.warning("Your progress was not saved", {
+      id: "draft",
+      description: "You can carry on. Keep this page open, and we will try again on the next step.",
+    });
+
   const saveDraftAndNext = async (data: BookingFormData) => {
     setSavingDraft(true);
+    // Where the booking was started from only words the first screen's banner.
+    // Dropped on the first save, so a later resume says "Resumed" as usual.
+    if (data.seed) {
+      data = { ...data, seed: null };
+      updateFormData({ seed: null });
+    }
     try {
-      await saveBookingDraft(currentStep + 1, data);
+      const saved = await saveBookingDraft(currentStep + 1, data);
+      if (!saved.ok) warnDraftNotSaved();
     } catch {
-      // swallow — advancing without a saved draft is acceptable degradation
+      // Advancing without a saved draft is fine, but say so: leaving now loses it.
+      warnDraftNotSaved();
     } finally {
       setSavingDraft(false);
       setDraftResumed(false);
@@ -607,6 +886,8 @@ export default function BookingWizard({
         shipmentNumber={submitted.shipmentNumber}
         shipmentId={submitted.shipmentId}
         paymentDeferred={submitted.paymentDeferred}
+        rewards={submitted.rewards}
+        summary={submitted.summary}
         onReset={() => {
           setSubmitted(null);
           resetBooking();
@@ -636,9 +917,11 @@ export default function BookingWizard({
 
   // ── Main render ──────────────────────────────────────────────────────────
   return (
-    <div className="mx-auto max-w-6xl py-8">
-      <Card>
-        <CardHeader>
+    // New look (v2): the step card and a sticky rail side by side; the rail
+    // takes over from the stepper. Switched by CSS, see BookingRailV2.
+    <div className="mx-auto max-w-6xl py-8 v2:lg:grid v2:lg:grid-cols-[minmax(0,1fr)_17rem] v2:lg:items-start v2:lg:gap-6">
+      <Card className="min-w-0">
+        <CardHeader className="v2:lg:hidden">
           <ProgressSteps currentStep={currentStep} steps={steps} />
         </CardHeader>
 
@@ -647,8 +930,8 @@ export default function BookingWizard({
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
               <span className="text-muted-foreground">
-                Resumed your saved booking. Pick up where you left off. Your
-                progress is saved each time you continue.
+                {seedBannerText(formData.seed) ??
+                  "Resumed your saved booking. Pick up where you left off. Your progress is saved each time you continue."}
               </span>
             </div>
           )}
@@ -735,6 +1018,7 @@ export default function BookingWizard({
                   errors={errors}
                   formData={formData}
                   onChange={(partial) => updateFormData(partial)}
+                  rewards={orgContext.rewards}
                 />
               ) : (
                 <ServiceSelectionStep
@@ -742,6 +1026,7 @@ export default function BookingWizard({
                   setValue={setValue}
                   errors={errors}
                   formData={formData}
+                  rewards={orgContext.rewards}
                 />
               ))}
 
@@ -760,6 +1045,19 @@ export default function BookingWizard({
                 skipPayment={orgContext.skipPayment}
                 accepted={declarationAccepted}
                 onAcceptedChange={setDeclarationAccepted}
+                rewards={orgContext.rewards}
+                checkout={reviewCheckout}
+                onPointsChange={setPointsToRedeem}
+                onCouponChoose={(choice) => {
+                  setChosenCoupon(choice);
+                  setSubmitError(null);
+                }}
+                onCouponRemove={() => {
+                  // Removing a chosen coupon brings the auto offer back only
+                  // if the customer never removed that one.
+                  if (chosenCoupon) setChosenCoupon(null);
+                  else setAutoCouponDismissed(true);
+                }}
                 onWalletStatusChange={(info) =>
                   setWalletStatus({
                     loading: info.loading,
@@ -771,6 +1069,27 @@ export default function BookingWizard({
                   // the booking automatically instead of making the user
                   // click Pay a second time.
                   handleSubmit(formData);
+                }}
+              />
+            )}
+
+            {currentStepKey === STEP_KEY.REVIEW && priceChange && (
+              <PriceChangedPanel
+                change={priceChange}
+                onAccept={() => {
+                  // The carrier's options become the ones on screen; the rail,
+                  // coupon and points all re-work from them. Pay is pressed
+                  // again, and the server checks again.
+                  updateFormData({
+                    selectedService: priceChange.service,
+                    ...(priceChange.firstMile ? { firstMile: priceChange.firstMile } : {}),
+                  });
+                  setPriceChange(null);
+                }}
+                onBackToRates={() => {
+                  setPriceChange(null);
+                  const index = steps.findIndex((s) => s.key === STEP_KEY.SERVICE);
+                  if (index >= 0) goToStep(index);
                 }}
               />
             )}
@@ -796,7 +1115,8 @@ export default function BookingWizard({
                 onClick={goToPreviousStep}
               >
                 <ChevronLeft className="mr-2 h-4 w-4" />
-                Previous
+                <span className="v2:hidden">Previous</span>
+                <span className="hidden v2:inline">Back</span>
               </Button>
 
               <div className="flex flex-col items-end gap-1.5">
@@ -806,14 +1126,17 @@ export default function BookingWizard({
                     submitting ||
                     savingDraft ||
                     walletBlocking ||
-                    declarationBlocking
+                    declarationBlocking ||
+                    (isLastStep && !!priceChange)
                   }
                   onClick={handleNext}
                 >
                   {submitting ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {isLastStep ? "Placing booking…" : "Submitting…"}
+                      {/* Pay asks the carrier for the price again before
+                          anything is charged, which takes a few seconds. */}
+                      {isLastStep ? "Confirming price and booking…" : "Submitting…"}
                     </>
                   ) : savingDraft ? (
                     <>
@@ -828,12 +1151,19 @@ export default function BookingWizard({
                     )
                   ) : (
                     <>
-                      Save &amp; Next
+                      {/* The draft still saves on every step; the new look
+                          says so in the rail rather than on the button. */}
+                      <span className="v2:hidden">Save &amp; Next</span>
+                      <span className="hidden v2:inline">Continue</span>
                       <ChevronRight className="ml-2 h-4 w-4" />
                     </>
                   )}
                 </Button>
-                {declarationBlocking ? (
+                {isLastStep && priceChange ? (
+                  <p className="text-xs text-muted-foreground">
+                    Accept the new price above, or go back to rates.
+                  </p>
+                ) : declarationBlocking ? (
                   <p className="text-xs text-muted-foreground">
                     Tick the confirmation above to place your booking.
                   </p>
@@ -850,6 +1180,14 @@ export default function BookingWizard({
           </div>
         </CardContent>
       </Card>
+
+      <BookingRailV2
+        steps={steps}
+        currentStep={currentStep}
+        formData={formData}
+        checkout={reviewCheckout}
+        onStepClick={goToStep}
+      />
 
       {/* Server-side insufficient-funds fallback — prefilled with the
           shortfall, editable upward. Covers the case where balance was

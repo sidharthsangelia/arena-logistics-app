@@ -78,7 +78,7 @@ export const CLIENT_EMAIL_PREFERENCE_CONFIG = {
     label: "Follow my setting",
     /** Filled in with the live org setting by the UI, which knows it. */
     hint: "Whatever your account-wide setting says, now and if you change it later.",
-    chip: "bg-slate-100 text-slate-700",
+    chip: "bg-muted text-foreground",
   },
   ALWAYS: {
     label: "Always email them",

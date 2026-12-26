@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useUploadThing } from "@/utils/uploadthing";
 import { Upload, X, FileCheck2, AlertCircle, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FileMeta } from "@/types/booking.types";
@@ -59,15 +60,18 @@ export function UploadZone({
       });
       if (!saveResult.success) {
         setUploadErr(saveResult.message);
+        toast.error(`${config.label} not saved`, { description: saveResult.message });
         setUploading(false);
         return;
       }
       setDocNumber("");
       onDone(meta);
+      toast.success(`${config.label} saved`, { description: "We reuse it on your next bookings." });
       setUploading(false);
     },
     onUploadError: (err) => {
       setUploadErr(err.message ?? "Upload failed. Please try again.");
+      toast.error(`${config.label} not uploaded`, { description: err.message });
       setUploading(false);
     },
   });
@@ -83,12 +87,12 @@ export function UploadZone({
 
   if (value) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3">
-        <FileCheck2 className="h-5 w-5 shrink-0 text-green-600" />
+      <div className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 dark:border-green-900 dark:bg-green-950/40">
+        <FileCheck2 className="h-5 w-5 shrink-0 text-green-600 dark:text-green-400" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-green-900">{value.fileName}</p>
+          <p className="truncate text-sm font-medium text-green-900 dark:text-green-200">{value.fileName}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-green-700 hover:text-destructive" onClick={onClear}>
+        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-green-700 hover:text-destructive dark:text-green-400" onClick={onClear}>
           <X className="h-4 w-4" />
         </Button>
       </div>

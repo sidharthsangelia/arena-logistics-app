@@ -1123,16 +1123,25 @@ export function TaxInvoiceDocument({
                   the shipper. It is not part of this invoice.
                 </Text>
               ) : null}
+
+              {/* Reward points (rewardsSystem.md 18.3). Copy only: points are
+                  not money on this document and change nothing above. */}
+              {!isCreditNote && shipment.pointsEarned ? (
+                <Text style={[s.footerText, s.footerGap]}>
+                  You earn {shipment.pointsEarned.toLocaleString("en-IN")} reward
+                  points on this shipment, unlocking on delivery.
+                </Text>
+              ) : null}
             </View>
           </View>
 
           <View style={s.bottomRight}>
             <View style={[s.totalsPanel, ...(grid ? [s.totalsPanelGrid] : [])]}>
               {/* No separate "service amount" row here, unlike the manual
-                  invoice. A booking invoice has no discount to subtract, so
-                  the gross of the charges IS the taxable value, and two rows
-                  carrying the identical figure teach a reader that one of them
-                  means nothing. */}
+                  invoice. Reward points, the one discount a booking can
+                  carry, are already a negative line in the table above
+                  (lib/invoices/tax/money.ts), so the lines sum to the taxable
+                  value and a second gross row would only repeat them. */}
               <TotalsRow
                 label="Taxable value"
                 value={money(data.taxableValue, cur)}

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 
 import type { ShipmentStatus, QuoteStatus, WalletTxnType } from "@/generated/prisma";
 
@@ -55,6 +56,8 @@ import { STATUS_CONFIG } from "@/utils/statusConfigColors";
 import { prisma } from "@/utils/db";
 import { getCurrentOrg, getOrgShell } from "@/utils/tenant";
 import { getCachedWalletBalance } from "@/lib/wallet/queries";
+import { rewardsActiveFor, rewardsEnabled } from "@/lib/rewards/flags";
+import { getRewardsCompact } from "@/lib/rewards/queries";
 import { resolveLowBalanceThreshold } from "@/utils/wallet/config";
 import { OnboardingChecklist } from "@/components/onboarding/OnboardingChecklist";
 import {
@@ -62,7 +65,9 @@ import {
   getQuotesSummary,
   getRecentShipments,
   getRecentWalletActivity,
+  getOnTheWayShipments,
   getShipmentStats,
+  ON_THE_WAY_LIMIT,
   RECENT_QUOTES_LIMIT,
   RECENT_SHIPMENTS_LIMIT,
   RECENT_WALLET_TXNS_LIMIT,
@@ -76,8 +81,31 @@ import {
   QuotesBodySkeleton,
   RecentShipmentsBodySkeleton,
   RecentShipmentsTableHeader,
+  RewardsSubSkeleton,
+  RewardsValueSkeleton,
   WalletActivityBodySkeleton,
 } from "./_dashboard/parts";
+import {
+  BalanceSkeleton,
+  DashboardLayoutV2,
+  GlanceValueSkeleton,
+  MetaSkeleton,
+  NeedsYouSkeleton,
+  OnTheWaySkeleton,
+} from "./_dashboard/v2";
+import {
+  GlanceBalance,
+  GlanceCount,
+  GlanceTotalSub,
+  GlanceRewardsSub,
+  GlanceRewardsValue,
+  NeedsYouBody,
+  NeedsYouMeta,
+  OnTheWayBody,
+  
+} from "./_dashboard/v2Sections";
+import { uiV2Enabled } from "@/lib/ui/themeFlag";
+import { partOfDayIst } from "@/lib/ui/relativeTime";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -128,9 +156,24 @@ function formatDate(date: Date) {
   return dateFormatter.format(date);
 }
 
+// YYYY-MM-DD in IST, so day maths ignores the time of day.
+const istDayKey = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+
+/**
+ * Whole IST calendar days from today until `date`. A millisecond diff against
+ * Date.now() moved with every render, so the HTML and the RSC payload could
+ * disagree on the count (and the expiring colour) and fail hydration. Calendar
+ * days only change at IST midnight.
+ */
 function daysUntil(date: Date) {
-  const ms = date.getTime() - Date.now();
-  return Math.ceil(ms / (1000 * 60 * 60 * 24));
+  const target = Date.parse(istDayKey.format(date));
+  const today = Date.parse(istDayKey.format(new Date()));
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -435,10 +478,10 @@ async function WalletActivityBody({ txns }: { txns: WalletActivityPromise }) {
         return (
           <div key={txn.id}>
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-1 items-center gap-2 min-w-0">
                 <div
                   className={`h-7 w-7 rounded-md border flex items-center justify-center shrink-0 ${
-                    isCredit ? "text-emerald-600" : "text-muted-foreground"
+                    isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
                   }`}
                 >
                   {isCredit ? (
@@ -447,10 +490,10 @@ async function WalletActivityBody({ txns }: { txns: WalletActivityPromise }) {
                     <ArrowDownRight className="h-3.5 w-3.5" />
                   )}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <p className="text-sm font-medium leading-tight truncate cursor-help w-fit">
+                      <p className="text-sm font-medium leading-tight truncate cursor-help max-w-full w-fit">
                         {meta.label}
                       </p>
                     </TooltipTrigger>
@@ -465,7 +508,7 @@ async function WalletActivityBody({ txns }: { txns: WalletActivityPromise }) {
               </div>
               <span
                 className={`text-sm tabular-nums font-medium shrink-0 ${
-                  isCredit ? "text-emerald-600" : ""
+                  isCredit ? "text-emerald-600 dark:text-emerald-400" : ""
                 }`}
               >
                 {isCredit ? "+" : "-"}
@@ -544,6 +587,7 @@ async function QuotesBody({ summary }: { summary: QuotesSummaryPromise }) {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <p
+                        suppressHydrationWarning
                         className={`text-xs mt-0.5 flex items-center gap-1 w-fit cursor-help ${
                           expiringSoon ? "text-destructive" : "text-muted-foreground"
                         }`}
@@ -702,6 +746,48 @@ async function ClientsCard({ orgId }: { orgId: string }) {
 // shell.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Reward points (rewardsSystem.md 18.3)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const rewardsCompactFor = cache(async () => {
+  const org = await getCurrentOrg();
+  if (!org || !rewardsActiveFor(org)) return null;
+  return getRewardsCompact(org);
+});
+
+async function RewardsValue() {
+  const r = await rewardsCompactFor();
+  if (!r) return <span className="text-sm text-muted-foreground">Not available on this account</span>;
+  return (
+    <span className="flex items-baseline gap-2">
+      <span className="text-2xl font-semibold">{formatMoney(r.available)}</span>
+      {r.tierName && <Badge variant="secondary">{r.tierName}</Badge>}
+    </span>
+  );
+}
+
+async function RewardsSub() {
+  const r = await rewardsCompactFor();
+  if (!r) return null;
+  return (
+    <div className="space-y-0.5">
+      <p>
+        {r.next
+          ? `${r.next.threshold - r.next.delivered} more delivered for a ${formatMoney(r.next.points)} bonus`
+          : "Every milestone reached. Thank you for shipping with us."}
+      </p>
+      {r.campaign ? (
+        <p className="text-foreground">
+          {r.campaign.bannerText ?? `${r.campaign.name}: ${Number(r.campaign.multiplier.toFixed(2))}x points`} until {formatDate(new Date(`${r.campaign.lastDay}T12:00:00+05:30`))}
+        </p>
+      ) : (
+        <p>{formatMoney(r.pending)} pending, unlocking on delivery</p>
+      )}
+    </div>
+  );
+}
+
 async function GreetingName() {
   const org = await getCurrentOrg();
   if (!org) redirect("/onboarding");
@@ -730,6 +816,18 @@ export default async function DashboardOverviewPage() {
 
   // No matching Org row yet — send them through onboarding rather than 404.
   if (!org) redirect("/onboarding");
+
+  // The redesigned dashboard (lib/ui/themeFlag.ts).
+  const { userId } = await auth();
+  if (uiV2Enabled()) {
+    return (
+      <DashboardV2
+        orgId={org.id}
+        isBusinessAssociate={org.isBusinessAssociate}
+        clerkUserId={userId}
+      />
+    );
+  }
 
   // Each started once and shared by the pieces that read it.
   const stats = getShipmentStats(org.id);
@@ -835,6 +933,155 @@ export default async function DashboardOverviewPage() {
             }
           : undefined
       }
+      rewards={
+        rewardsEnabled()
+          ? {
+              value: (
+                <Suspense fallback={<RewardsValueSkeleton />}>
+                  <RewardsValue />
+                </Suspense>
+              ),
+              sub: (
+                <Suspense fallback={<RewardsSubSkeleton />}>
+                  <RewardsSub />
+                </Suspense>
+              ),
+            }
+          : undefined
+      }
     />
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Redesigned dashboard (theme-v2, docs/uiUxReview.md 7.1). Same streaming model
+// as the current one: every slot is its own Suspense boundary, and the skeletons
+// are the ones (tenant)/loading.tsx draws, so nothing moves when data lands.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function DashboardV2({
+  orgId,
+  isBusinessAssociate,
+  clerkUserId,
+}: {
+  orgId: string;
+  isBusinessAssociate: boolean;
+  clerkUserId: string | null;
+}) {
+  const stats = getShipmentStats(orgId);
+  const onTheWay = getOnTheWayShipments(orgId);
+  const txns = getRecentWalletActivity(orgId);
+  const quotes = isBusinessAssociate ? getQuotesSummary(orgId) : null;
+
+  return (
+    <DashboardLayoutV2
+      greeting={`Good ${partOfDayIst()}`}
+      greetingName={
+        <Suspense fallback={<GreetingNameSkeleton />}>
+          <GreetingName />
+        </Suspense>
+      }
+      checklist={
+        <Suspense fallback={null}>
+          <OnboardingChecklistSection />
+        </Suspense>
+      }
+      needsYou={{
+        meta: (
+          <Suspense fallback={<MetaSkeleton w="w-12" />}>
+            <NeedsYouMeta orgId={orgId} clerkUserId={clerkUserId} />
+          </Suspense>
+        ),
+        body: (
+          <Suspense fallback={<NeedsYouSkeleton />}>
+            <NeedsYouBody orgId={orgId} clerkUserId={clerkUserId} />
+          </Suspense>
+        ),
+      }}
+      onTheWay={{
+        body: (
+          <Suspense fallback={<OnTheWaySkeleton rows={ON_THE_WAY_LIMIT} />}>
+            <OnTheWayBody shipments={onTheWay} />
+          </Suspense>
+        ),
+      }}
+      glance={{
+        balance: (
+          <Suspense fallback={<BalanceSkeleton />}>
+            <GlanceBalance orgId={orgId} />
+          </Suspense>
+        ),
+        onTheWay: (
+          <Suspense fallback={<GlanceValueSkeleton />}>
+            <GlanceCount value={stats.then((s) => s.activeCount)} />
+          </Suspense>
+        ),
+        delivered: (
+          <Suspense fallback={<GlanceValueSkeleton />}>
+            <GlanceCount value={stats.then((s) => s.deliveredThisMonth)} />
+          </Suspense>
+        ),
+        total: (
+          <Suspense fallback={<MetaSkeleton w="w-28" />}>
+            <GlanceTotalSub value={stats.then((s) => s.totalCount)} />
+          </Suspense>
+        ),
+        rewards: rewardsEnabled()
+          ? {
+              value: (
+                <Suspense fallback={<GlanceValueSkeleton w="w-20" />}>
+                  <GlanceRewardsValue />
+                </Suspense>
+              ),
+              sub: (
+                <Suspense fallback={<MetaSkeleton w="w-44" />}>
+                  <GlanceRewardsSub />
+                </Suspense>
+              ),
+            }
+          : undefined,
+      }}
+      walletActivity={{
+        description: (
+          <Suspense fallback={<MetaSkeleton w="w-24" />}>
+            <WalletActivityMeta txns={txns} />
+          </Suspense>
+        ),
+        body: (
+          <Suspense fallback={<WalletActivityBodySkeleton rows={RECENT_WALLET_TXNS_LIMIT} />}>
+            <WalletActivityBody txns={txns} />
+          </Suspense>
+        ),
+      }}
+      quotes={
+        quotes
+          ? {
+              description: (
+                <Suspense fallback={<MetaSkeleton w="w-20" />}>
+                  <QuotesMeta summary={quotes} />
+                </Suspense>
+              ),
+              body: (
+                <Suspense fallback={<QuotesBodySkeleton rows={RECENT_QUOTES_LIMIT} />}>
+                  <QuotesBody summary={quotes} />
+                </Suspense>
+              ),
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+// Plain meta text for the redesigned section headers, which sit inline beside
+// the title rather than under it as a card description.
+async function WalletActivityMeta({ txns }: { txns: WalletActivityPromise }) {
+  const n = (await txns).length;
+  return <>{n === 0 ? "No transactions yet" : `Last ${n}`}</>;
+}
+
+async function QuotesMeta({ summary }: { summary: QuotesSummaryPromise }) {
+  const { openCount } = await summary;
+  return <>{openCount} open</>;
+}
+

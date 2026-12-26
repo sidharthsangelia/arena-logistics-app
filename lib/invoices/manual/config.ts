@@ -78,6 +78,20 @@ export type PaymentTerm = (typeof PAYMENT_TERMS)[number]["value"];
 
 export const DEFAULT_PAYMENT_TERM: PaymentTerm = "NET_30";
 
+/**
+ * Where an admin opens a manual invoice's PDF. The stored file when there is
+ * one; otherwise, for anything issued, the route that makes it on demand (bulk
+ * imports are issued without PDFs). A draft has none.
+ */
+export function manualPdfHref(
+  id: string,
+  status: string,
+  fileUrl: string | null,
+): string | null {
+  if (fileUrl) return fileUrl;
+  return status === "DRAFT" ? null : `/api/invoices/manual-pdf/${id}`;
+}
+
 export function paymentTermLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   return PAYMENT_TERMS.find((t) => t.value === value)?.label ?? null;
@@ -1228,6 +1242,14 @@ export const chargeLineSchema = z.object({
  */
 export const MAX_CUSTOM_FIELDS = 3;
 
+/**
+ * How many a stored consignment may hold. Higher than what the builder lets an
+ * admin add, because a bulk import prints every detail the vendor's sheet has
+ * (LRN, payment type, declared value...) and those invoices must still read,
+ * and survive a correction, with all of them. See lib/invoices/import.
+ */
+export const MAX_STORED_CUSTOM_FIELDS = 8;
+
 /** One admin-labelled fact, printed as LABEL value with the consignment. */
 export interface CustomField {
   label: string;
@@ -1261,7 +1283,7 @@ export function readCustomFields(value: unknown): CustomField[] {
         !!(f as CustomField).label.trim() &&
         !!(f as CustomField).value.trim(),
     )
-    .slice(0, MAX_CUSTOM_FIELDS)
+    .slice(0, MAX_STORED_CUSTOM_FIELDS)
     .map((f) => ({ label: f.label.trim(), value: f.value.trim() }));
 }
 
@@ -1327,8 +1349,8 @@ export const consignmentSchema = z.object({
   customFields: z
     .array(customFieldSchema)
     .max(
-      MAX_CUSTOM_FIELDS,
-      `A consignment can carry at most ${MAX_CUSTOM_FIELDS} custom fields.`,
+      MAX_STORED_CUSTOM_FIELDS,
+      `A consignment can carry at most ${MAX_STORED_CUSTOM_FIELDS} custom fields.`,
     )
     .default([]),
 

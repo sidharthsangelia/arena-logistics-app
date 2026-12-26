@@ -75,6 +75,13 @@ export const DOMESTIC_COURIER_SHIPMENT_SELECT = {
   arenaLabelDocumentId: true,
 
   org: { select: { name: true } },
+  // The goods invoice, for carriers that want the file on the manifest. Newest
+  // first, so a corrected upload wins over the one it replaced.
+  documents: {
+    where: { docType: { in: ["INVOICE", "DELIVERY_CHALLAN"] } },
+    orderBy: { uploadedAt: "desc" },
+    select: { docType: true, fileUrl: true, fileName: true, mimeType: true },
+  },
   pickupAddress: { select: ADDRESS_SELECT },
   deliveryAddress: { select: ADDRESS_SELECT },
   packages: {
@@ -303,10 +310,23 @@ export function buildDomesticBookingRequest(
     // carrier that requires one refuses the booking rather than inventing it.
     eWayBillNumber: shipment.eWayBillNumber?.trim() || null,
 
+    invoiceDocument: pickInvoiceDocument(shipment.documents),
+
     service: {
       vendorId,
       courierId: service.courierId?.trim() || null,
       productName: shipment.selectedProductName ?? service.productName ?? null,
     },
   };
+}
+
+/** The tax invoice if there is one, else the delivery challan, else null. */
+function pickInvoiceDocument(
+  docs: DomesticCourierShipment["documents"],
+): CanonicalBookingRequest["invoiceDocument"] {
+  const doc =
+    docs.find((d) => d.docType === "INVOICE") ??
+    docs.find((d) => d.docType === "DELIVERY_CHALLAN");
+  if (!doc?.fileUrl) return null;
+  return { url: doc.fileUrl, fileName: doc.fileName, mimeType: doc.mimeType };
 }

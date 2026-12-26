@@ -177,7 +177,7 @@ export async function getWalletSummary(period: MoneyPeriod): Promise<WalletSumma
       ),
       owed AS (
         SELECT
-          COALESCE(SUM(COALESCE("quotedTotal", 0) - "paymentCollectedAmount"), 0) AS awaiting,
+          COALESCE(SUM(COALESCE("netPayable", "quotedTotal", 0) - "paymentCollectedAmount"), 0) AS awaiting,
           COUNT(*)                                                                AS awaiting_count
         FROM "Shipment"
         WHERE "paymentDeferred" = true
@@ -308,16 +308,19 @@ export async function getCollectionAging(): Promise<AgingBucket[]> {
         Prisma.sql`WHEN EXTRACT(EPOCH FROM (now() - COALESCE("bookedAt", "createdAt"))) / 86400 < ${b.upToDays} THEN ${b.key}`,
     );
 
-    const rows = await prisma.$queryRaw<{ bucket: string; owed: unknown; n: bigint }[]>`
+    // Built with Prisma.sql before it is run. Passing the nested arms straight to
+    // the $queryRaw template fails in dev, where the shared client can come from
+    // another copy of the library and does not recognise them as SQL.
+    const rows = await prisma.$queryRaw<{ bucket: string; owed: unknown; n: bigint }[]>(Prisma.sql`
       SELECT
         CASE ${Prisma.join(arms, " ")} ELSE ${overflow.key} END                    AS bucket,
-        COALESCE(SUM(COALESCE("quotedTotal", 0) - "paymentCollectedAmount"), 0)    AS owed,
+        COALESCE(SUM(COALESCE("netPayable", "quotedTotal", 0) - "paymentCollectedAmount"), 0)    AS owed,
         COUNT(*)                                                                   AS n
       FROM "Shipment"
       WHERE "paymentDeferred" = true
         AND "paymentCollectionStatus" IN ('PENDING', 'PART_PAID')
       GROUP BY 1
-    `;
+    `);
 
     const byBucket = new Map(rows.map((r) => [r.bucket, r]));
 

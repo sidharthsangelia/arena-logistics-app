@@ -214,6 +214,78 @@ export async function allocateSeriesNumber(
   };
 }
 
+export interface AllocatedBlock {
+  financialYear: string;
+  /** First and last running number of the block, both inclusive. */
+  firstSequence: number;
+  lastSequence: number;
+}
+
+/**
+ * Take `count` consecutive serials in ONE statement, for a bulk import.
+ *
+ * The same upsert as allocateSeriesNumber, incrementing by `count` instead of
+ * one, so the block is contiguous by construction: nothing can take a number
+ * from the middle of it. The caller writes the block onto its own row in the
+ * same transaction and commits at once, which keeps the counter lock as short
+ * as a single invoice's.
+ *
+ * Format the numbers with formatInvoiceNumber(prefixFor(false), issueDate, n).
+ */
+export async function allocateSeriesBlock(
+  tx: Prisma.TransactionClient,
+  series: string,
+  issueDate: Date,
+  count: number,
+): Promise<AllocatedBlock> {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new InvoiceNumberingError(`Cannot reserve ${count} invoice numbers.`);
+  }
+  const financialYear = financialYearOf(issueDate);
+
+  const rows = await tx.$queryRaw<Array<{ lastNumber: number }>>`
+    INSERT INTO "InvoiceCounter" ("id", "series", "financialYear", "lastNumber", "updatedAt")
+    VALUES (${randomUUID()}, ${series}, ${financialYear}, ${count}, now())
+    ON CONFLICT ("series", "financialYear")
+    DO UPDATE SET
+      "lastNumber" = "InvoiceCounter"."lastNumber" + ${count},
+      "updatedAt"  = now()
+    RETURNING "lastNumber"
+  `;
+
+  const last = rows?.[0]?.lastNumber;
+  if (typeof last !== "number" || last < count) {
+    throw new InvoiceNumberingError(
+      `Invoice counter returned no sequence for ${series} ${financialYear}. ` +
+        "Check that the InvoiceCounter table exists (npx prisma db push).",
+    );
+  }
+
+  return { financialYear, firstSequence: last - count + 1, lastSequence: last };
+}
+
+/**
+ * Hand a whole block back. Same rule as releaseSeriesNumber: only when the
+ * block is still the top of the series, otherwise the numbers stay spent and
+ * the caller keeps them for a retry.
+ */
+export async function releaseSeriesBlock(
+  tx: Prisma.TransactionClient,
+  series: string,
+  block: AllocatedBlock,
+): Promise<boolean> {
+  const count = block.lastSequence - block.firstSequence + 1;
+  const affected = await tx.$executeRaw`
+    UPDATE "InvoiceCounter"
+       SET "lastNumber" = "lastNumber" - ${count},
+           "updatedAt"  = now()
+     WHERE "series" = ${series}
+       AND "financialYear" = ${block.financialYear}
+       AND "lastNumber" = ${block.lastSequence}
+  `;
+  return affected > 0;
+}
+
 /**
  * Hand a number back after the work it was taken for failed.
  *

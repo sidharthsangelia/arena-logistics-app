@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { Loader2, Wallet, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+
+import { formatMoney } from "@/utils/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,9 +19,22 @@ import { createTopUpOrderAction } from "@/actions/wallet/createTopUpOrder.action
 import { verifyTopUpPaymentAction } from "@/actions/wallet/verifyTopUpPayment.action";
 import { notifyWalletChanged, notifyWalletChangedSoon } from "@/utils/wallet/events";
 
+interface RazorpaySuccess {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayFailure {
+  error?: { description?: string };
+}
+
 declare global {
   interface Window {
-    Razorpay: any;
+    Razorpay: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: "payment.failed", handler: (response: RazorpayFailure) => void) => void;
+    };
   }
 }
 
@@ -105,7 +121,7 @@ export function TopUpModal({
         description: reasonLabel ?? "Wallet recharge",
         prefill: orgEmail ? { email: orgEmail } : undefined,
         theme: { color: "#0f172a" },
-        handler: async (response: any) => {
+        handler: async (response: RazorpaySuccess) => {
           setStage("verifying");
           const result = await verifyTopUpPaymentAction({
             razorpayOrderId: response.razorpay_order_id,
@@ -117,6 +133,9 @@ export function TopUpModal({
             setStage("idle");
             // Money is credited — refresh the header chip immediately.
             notifyWalletChanged();
+            toast.success(`${formatMoney(order.amountPaise / 100)} added to your wallet`, {
+              description: `New balance: ${formatMoney(result.balance)}`,
+            });
             onSuccess?.(result.balance);
             onOpenChange(false);
           } else if ("pending" in result && result.pending) {
@@ -126,10 +145,14 @@ export function TopUpModal({
             // credit the moment the webhook settles.
             setStage("idle");
             notifyWalletChangedSoon();
+            toast.info("Payment received", {
+              description: "Your balance updates in a few seconds.",
+            });
             onSuccess?.("");
             onOpenChange(false);
           } else {
             setError(result.error);
+            toast.error("We could not confirm your payment", { description: result.error });
             setStage("error");
           }
         },
@@ -138,7 +161,7 @@ export function TopUpModal({
         },
       });
 
-      rzp.on("payment.failed", (resp: any) => {
+      rzp.on("payment.failed", (resp) => {
         setError(
           resp.error?.description ?? "Payment failed. Please try again.",
         );
@@ -168,7 +191,7 @@ export function TopUpModal({
         </DialogHeader>
 
         {reasonLabel && suggestedAmount ? (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               Your wallet balance is short. Top up at least{" "}

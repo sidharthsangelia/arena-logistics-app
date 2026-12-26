@@ -147,7 +147,7 @@ export function SystemNoticesManager({
       <div className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">
+            <h1 className="text-lg font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
               Dashboard notices
             </h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -164,7 +164,7 @@ export function SystemNoticesManager({
         </div>
 
         {notices.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-white py-14 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-white py-14 text-center dark:bg-card">
             <Megaphone className="h-7 w-7 text-muted-foreground/50" />
             <div>
               <p className="text-sm font-medium">No notices yet</p>
@@ -179,7 +179,7 @@ export function SystemNoticesManager({
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-white">
+          <div className="overflow-x-auto rounded-lg border bg-white dark:bg-card v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -222,19 +222,19 @@ export function SystemNoticesManager({
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           {!notice.dismissible && (
-                            <span className="text-[11px] font-medium text-muted-foreground">
+                            <span className="text-[11px] v2:text-xs font-medium text-muted-foreground">
                               Cannot be dismissed
                             </span>
                           )}
                           {notice.priority > 0 && (
-                            <span className="text-[11px] text-muted-foreground">
+                            <span className="text-[11px] v2:text-xs text-muted-foreground">
                               Priority {notice.priority}
                             </span>
                           )}
                           {notice.revision > 1 && (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <span className="text-[11px] text-muted-foreground">
+                                <span className="text-[11px] v2:text-xs text-muted-foreground">
                                   Edited {notice.revision - 1}x
                                 </span>
                               </TooltipTrigger>

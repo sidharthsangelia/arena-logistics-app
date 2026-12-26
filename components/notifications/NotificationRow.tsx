@@ -81,7 +81,7 @@ export function NotificationRow({
           </span>
         )}
 
-        <span className="mt-1 block text-[11px] text-muted-foreground/80">
+        <span className="mt-1 block text-[11px] v2:text-xs text-muted-foreground/80">
           {timeAgo(item.createdAt)}
           {isNew && <span className="sr-only"> · Unread</span>}
         </span>

@@ -103,13 +103,13 @@ export default function CourierAlternatives<Q extends AlternativeQuote>({
     >
       <Separator className="mb-2" />
       <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="group flex w-full items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+        <CollapsibleTrigger className="group flex w-full items-center gap-1 text-[11px] text-muted-foreground v2:text-meta v2:font-medium transition-colors hover:text-foreground">
           <ChevronDown className="h-3 w-3 transition-transform group-data-[state=open]:rotate-180" />
           <span>
             {count} more {courierLabel} rate{count !== 1 ? "s" : ""}
           </span>
           {hidesFastest && (
-            <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-violet-200 px-1.5 py-px text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:text-violet-400">
+            <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-violet-200 px-1.5 py-px text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:text-violet-400 v2:border-border v2:bg-background v2:text-meta v2:text-muted-foreground">
               <Zap className="h-2.5 w-2.5" />
               fastest inside
             </span>
@@ -127,7 +127,7 @@ export default function CourierAlternatives<Q extends AlternativeQuote>({
                     {displayName(quote)}
                   </span>
                   {fastest && (
-                    <Zap className="h-3 w-3 shrink-0 text-violet-600 dark:text-violet-400" />
+                    <Zap className="h-3 w-3 shrink-0 text-violet-600 dark:text-violet-400 v2:text-muted-foreground" />
                   )}
                   <span className="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground">
                     <Clock className="h-3 w-3" />

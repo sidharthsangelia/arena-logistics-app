@@ -17,6 +17,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Clock,
+  Gift,
   Info,
   PackageCheck,
   Plus,
@@ -65,6 +66,12 @@ export interface DashboardSlots {
   walletActivity: { description: React.ReactNode; body: React.ReactNode };
   /** Business Associates only. Left out, the card is not drawn. */
   quotes?: { description: React.ReactNode; body: React.ReactNode };
+  /**
+   * Reward points (rewardsSystem.md 18.3), while the program is switched on.
+   * Decided from the env on the server, so the loading state draws the same
+   * card and nothing moves.
+   */
+  rewards?: { value: React.ReactNode; sub: React.ReactNode };
 }
 
 export function DashboardLayout(slots: DashboardSlots) {
@@ -152,6 +159,24 @@ export function DashboardLayout(slots: DashboardSlots) {
           </Card>
 
           <div className="space-y-6">
+            {slots.rewards && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                      <Gift className="h-4 w-4 text-muted-foreground" />
+                      Reward points
+                    </CardTitle>
+                    <ViewAll href="/wallet?tab=rewards" />
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-1">
+                  <div className="flex h-8 items-center">{slots.rewards.value}</div>
+                  <div className="min-h-8 text-xs text-muted-foreground">{slots.rewards.sub}</div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -345,5 +370,18 @@ export function QuotesBodySkeleton({ rows }: { rows: number }) {
         </div>
       ))}
     </>
+  );
+}
+
+export function RewardsValueSkeleton() {
+  return <Skeleton className="h-6 w-28" />;
+}
+
+export function RewardsSubSkeleton() {
+  return (
+    <div className="space-y-1.5 pt-0.5">
+      <Skeleton className="h-3 w-44" />
+      <Skeleton className="h-3 w-32" />
+    </div>
   );
 }

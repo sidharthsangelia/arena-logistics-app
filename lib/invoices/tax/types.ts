@@ -160,6 +160,13 @@ export interface ShipmentSnapshot {
 
   /** Set only when the shipment carried a cash-on-delivery instruction. */
   codAmount: number | null;
+
+  /**
+   * Reward points this booking earns, unlocking on delivery (rewardsSystem.md
+   * 18.3). A line of copy under the totals, never part of the money. Absent on
+   * older snapshots and when the booking earned nothing.
+   */
+  pointsEarned?: number | null;
 }
 
 /** Everything the PDF renderer needs, and nothing it does not. */

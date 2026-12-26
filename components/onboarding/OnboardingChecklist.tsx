@@ -142,7 +142,7 @@ export async function OnboardingChecklist({ org }: { org: Org }) {
             )}
           >
             {item.done ? (
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600 dark:text-green-400" />
             ) : (
               <Circle className="h-5 w-5 shrink-0 text-muted-foreground" />
             )}

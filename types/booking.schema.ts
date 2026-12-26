@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { uploadedFileUrl } from "@/lib/security/uploadUrl";
 import {
   KYC_DOC_CONFIGS,
   requiredKycKeys,
@@ -7,6 +8,7 @@ import {
 import {
   DOMESTIC_DOC_CONFIGS,
   domesticDocRequirement,
+  serviceRequiresInvoice,
   EWAY_BILL_NUMBER_DIGITS,
   EWAY_BILL_THRESHOLD,
   isValidEwayBillNumber,
@@ -18,7 +20,7 @@ import { isIndianMobile } from "@/lib/booking/phone";
 // ---------------------------------------------------------------------------
 
 const fileMetaSchema = z.object({
-  fileUrl: z.string().url(),
+  fileUrl: uploadedFileUrl,
   fileKey: z.string(),
   fileName: z.string(),
   fileSize: z.number(),
@@ -466,7 +468,7 @@ const serviceChargeShape = z.object({
   sgst: z.number().optional(),
 });
 
-const serviceOptionShape = z.object({
+export const serviceOptionShape = z.object({
   vendorId: z.string(),
   vendorName: z.string(),
   productCode: z.string(),
@@ -475,13 +477,31 @@ const serviceOptionShape = z.object({
   price: z.number(),
   currency: z.string(),
   charges: z.array(serviceChargeShape).optional(),
+  courierId: z.string().nullable().optional(),
 });
 
-export const serviceSchema = z.object({
-  selectedService: serviceOptionShape.nullable().refine((v) => v !== null, {
-    message: "Please select a shipping service to continue.",
-  }),
-});
+/** Shown on the service step and refused by createShipmentAction alike. */
+export const SERVICE_NEEDS_INVOICE_MESSAGE =
+  "This service needs a copy of your invoice for these goods. Upload it below, or choose another service.";
+
+export const serviceSchema = z
+  .object({
+    selectedService: serviceOptionShape.nullable().refine((v) => v !== null, {
+      message: "Please select a shipping service to continue.",
+    }),
+    // Read, not validated: only consulted when the chosen service demands the
+    // invoice (serviceRequiresInvoice). Export bookings never pick one.
+    domesticDocs: z.any().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (serviceRequiresInvoice(data.selectedService) && !data.domesticDocs?.taxInvoice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["selectedService"],
+        message: SERVICE_NEEDS_INVOICE_MESSAGE,
+      });
+    }
+  });
 
 // ---------------------------------------------------------------------------
 // First-mile (door → hub) — only reached when pickupIncluded is true, so the

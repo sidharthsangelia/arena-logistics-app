@@ -213,7 +213,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
               emptyText="No organisations found."
             />
             {errors.orgId && (
-              <p className="text-xs text-red-600">{errors.orgId}</p>
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.orgId}</p>
             )}
           </div>
 
@@ -255,7 +255,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
               className="h-9"
             />
             {errors.invoiceNumber && (
-              <p className="text-xs text-red-600">{errors.invoiceNumber}</p>
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.invoiceNumber}</p>
             )}
             <p className="text-xs text-muted-foreground">
               Use the number printed on the PDF from your accounting system.
@@ -291,7 +291,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
               />
             </div>
             {errors.amount && (
-              <p className="text-xs text-red-600">{errors.amount}</p>
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.amount}</p>
             )}
           </div>
 
@@ -307,7 +307,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
                 className="h-9"
               />
               {errors.issueDate && (
-                <p className="text-xs text-red-600">{errors.issueDate}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.issueDate}</p>
               )}
             </div>
             <div className="space-y-1.5">
@@ -324,7 +324,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
                 className="h-9"
               />
               {errors.dueDate && (
-                <p className="text-xs text-red-600">{errors.dueDate}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate}</p>
               )}
             </div>
           </div>
@@ -383,7 +383,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
                   "flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed py-6 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/40",
-                  errors.file && "border-red-300",
+                  errors.file && "border-red-300 dark:border-red-800",
                 )}
               >
                 <Upload className="h-5 w-5" />
@@ -392,7 +392,7 @@ export function NewInvoiceSheet({ onCreated }: { onCreated: () => void }) {
               </button>
             )}
             {errors.file && (
-              <p className="text-xs text-red-600">{errors.file}</p>
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.file}</p>
             )}
           </div>
         </div>

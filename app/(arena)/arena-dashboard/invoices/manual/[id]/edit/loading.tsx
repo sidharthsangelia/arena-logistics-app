@@ -18,7 +18,7 @@ import { ManualInvoiceBuilderSkeleton } from "@/components/invoices/manual/Manua
  */
 export default function EditManualInvoiceLoading() {
   return (
-    <div className="mx-auto max-w-[1400px] px-6 py-8">
+    <div className="mx-auto max-w-[1400px] px-6 py-8 v2:lg:px-8">
       <div className="mb-6">
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
           <Link href="/arena-dashboard/invoices">
@@ -26,7 +26,7 @@ export default function EditManualInvoiceLoading() {
             Invoices
           </Link>
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight">Draft invoice</h1>
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Draft invoice</h1>
         <Skeleton className="mt-2 h-4 w-96 max-w-full" />
       </div>
 

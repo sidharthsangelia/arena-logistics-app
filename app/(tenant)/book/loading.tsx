@@ -13,7 +13,7 @@ import { BookPageHeading } from "./heading";
  */
 export default function BookLoading() {
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8">
+    <div className="max-w-5xl mx-auto px-6 py-8 v2:max-w-7xl">
       <BookPageHeading />
       <BookingWizardSkeleton />
     </div>

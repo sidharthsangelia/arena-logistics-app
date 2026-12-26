@@ -102,7 +102,7 @@ export default function RateQuotationsTable() {
               {row.original.preparedFor ?? "Generic rate card"}
             </span>
             {row.original.clientName ? (
-              <span className="block truncate text-[11px] text-muted-foreground">
+              <span className="block truncate text-[11px] v2:text-xs text-muted-foreground">
                 {row.original.clientName}
               </span>
             ) : null}
@@ -137,7 +137,7 @@ export default function RateQuotationsTable() {
             <span className="block text-sm">
               {RATE_QUOTATION_LAYOUT_LABELS[row.original.layout]}
             </span>
-            <span className="block text-[11px] text-muted-foreground">
+            <span className="block text-[11px] v2:text-xs text-muted-foreground">
               {row.original.sheetCount} sheets, {row.original.carrierCount}{" "}
               carriers
             </span>
@@ -169,7 +169,7 @@ export default function RateQuotationsTable() {
               {formatDate(row.original.validUntil)}
             </span>
             {row.original.expired ? (
-              <span className="text-[10px] text-destructive">Expired</span>
+              <span className="text-[10px] v2:text-xs text-destructive">Expired</span>
             ) : null}
           </div>
         ),
@@ -185,7 +185,7 @@ export default function RateQuotationsTable() {
               {formatDate(row.original.createdAt)}
             </span>
             {row.original.generatedByName ? (
-              <span className="block max-w-[140px] truncate text-[11px] text-muted-foreground">
+              <span className="block max-w-[140px] truncate text-[11px] v2:text-xs text-muted-foreground">
                 {row.original.generatedByName}
               </span>
             ) : null}

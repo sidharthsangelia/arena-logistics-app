@@ -9,7 +9,7 @@
  *   AddShipmentAttachment   file a document against an existing AWB
  *
  * Shared blocks (ClientInfo, addresses, contacts, money, notifications) come
- * from lib/aramex/types.ts. Source: vendor-api-docs/Aramex.
+ * from lib/aramex/types.ts. Source: docs/vendor-api-docs/Aramex.
  */
 
 import type {

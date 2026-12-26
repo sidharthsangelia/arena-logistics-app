@@ -46,13 +46,20 @@ export function SettingsSection({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-3", className)}>
-      <div className="space-y-1">
-        <h2 className="text-sm font-semibold tracking-tight text-foreground">
+    // New look: Stripe-style, the title and its explanation in a column on the
+    // left on wide screens, the rows on one raised surface on the right.
+    <section
+      className={cn(
+        "space-y-3 v2:lg:grid v2:lg:grid-cols-[15rem_minmax(0,1fr)] v2:lg:gap-8 v2:lg:space-y-0",
+        className,
+      )}
+    >
+      <div className="space-y-1 v2:lg:pt-3">
+        <h2 className="text-sm font-semibold tracking-tight text-foreground v2:text-heading">
           {title}
         </h2>
         {description && (
-          <p className="max-w-prose text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground v2:text-meta v2:leading-5">
             {description}
           </p>
         )}
@@ -60,7 +67,7 @@ export function SettingsSection({
 
       {/* One border around the group rather than a card per setting, so a group
           of three reads as three settings and not as three screens. */}
-      <div className="divide-y overflow-hidden rounded-xl border bg-background">
+      <div className="divide-y overflow-hidden rounded-xl border bg-background v2:divide-border v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         {children}
       </div>
     </section>
@@ -110,7 +117,7 @@ function RowContent({
           {label}
         </p>
         {hint && (
-          <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground v2:text-meta">{hint}</p>
         )}
       </div>
 
@@ -165,7 +172,7 @@ export function SettingRow({
         onClick={() => setOpen(true)}
         className={cn(
           ROW_BASE,
-          "group/row cursor-pointer transition-colors hover:bg-muted/50",
+          "group/row cursor-pointer transition-colors hover:bg-muted/50 v2:hover:bg-primary-soft/40",
           "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none",
         )}
       >
@@ -255,7 +262,7 @@ export function SettingValue({
     <span
       className={cn(
         "max-w-56 truncate sm:max-w-72",
-        tone === "attention" && "text-amber-700",
+        tone === "attention" && "text-amber-700 v2:text-tone-warning-foreground",
         tone === "set" && "font-medium text-foreground",
         className,
       )}

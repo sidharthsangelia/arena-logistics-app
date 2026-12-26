@@ -48,6 +48,9 @@ import { STATUS_CONFIG } from "@/utils/statusConfigColors";
 import { getArenaDashboardStats } from "@/lib/services/arenaDashboard.service";
 import StatCard from "@/components/StatCard";
 import { getArenaAuth } from "@/utils/arena-auth";
+import { uiV2Enabled } from "@/lib/ui/themeFlag";
+
+import { ArenaOverviewV2 } from "./_overview/v2";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -79,6 +82,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit",
   month: "short",
   year: "numeric",
+  timeZone: "Asia/Kolkata",
 });
 
 function formatDate(date: Date) {
@@ -127,7 +131,7 @@ function QuickAction({
             <div className="flex items-center gap-2">
               <p className="text-sm font-medium">{label}</p>
               {!!badge && (
-                <Badge variant="secondary" className="text-[10px] px-1.5 h-4">
+                <Badge variant="secondary" className="text-[10px] v2:text-xs px-1.5 h-4">
                   {badge}
                 </Badge>
               )}
@@ -282,14 +286,17 @@ export default async function ArenaDashboardPage() {
     day: "2-digit",
     month: "long",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   }).format(new Date());
+
+  if (uiV2Enabled()) return <ArenaOverviewV2 todayLabel={todayLabel} />;
 
   return (
     <TooltipProvider delayDuration={200}>
       <div className="p-6 space-y-6">
         {/* ── Page header (renders instantly; the data below streams) ──── */}
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
+          <h1 className="text-xl font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Overview</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{todayLabel}</p>
         </div>
 
@@ -393,7 +400,7 @@ async function ArenaOverviewBody() {
               </AlertTitle>
               <AlertDescription>
                 {stagedRateVersionsLabel}.{" "}
-                <Link href="/arena-dashboard/rate-cards" className="underline underline-offset-2">
+                <Link href="/arena-dashboard/domestic-rates-old" className="underline underline-offset-2">
                   Review and activate
                 </Link>
               </AlertDescription>
@@ -451,7 +458,7 @@ async function ArenaOverviewBody() {
       {/* ── Quick actions ───────────────────────────────────────────── */}
       <div className="grid gap-3 sm:grid-cols-3">
         <QuickAction
-          href="/arena-dashboard/rate-cards/upload"
+          href="/arena-dashboard/domestic-rates-old/upload"
           label="Upload Rates"
           description="Add or stage a new rate card"
           icon={Upload}
@@ -464,7 +471,7 @@ async function ArenaOverviewBody() {
           badge={pendingBaCount}
         />
         <QuickAction
-          href="/arena-dashboard/orgs"
+          href="/arena-dashboard/accounts"
           label="Manage Organisations"
           description="All tenant accounts"
           icon={Building2}
@@ -515,7 +522,7 @@ async function ArenaOverviewBody() {
                     >
                       <TableCell className="pl-6">
                         <Link
-                          href={`/arena-dashboard/bookings/${s.id}`}
+                          href={`/arena-dashboard/${s.mode === "DOMESTIC" ? "domestic-bookings" : "bookings"}/${s.id}`}
                           className="font-medium leading-tight after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                         >
                           <span className="text-sm">{s.orgName}</span>
@@ -572,14 +579,14 @@ async function ArenaOverviewBody() {
                 icon={FileWarning}
                 label="KYC docs unverified"
                 count={unverifiedKycCount}
-                href="/arena-dashboard/kyc"
+                href="/arena-dashboard/document-vault"
               />
               <Separator />
               <ReviewRow
                 icon={Upload}
                 label="Rate cards staged"
                 count={stagedRateVersionsCount}
-                href="/arena-dashboard/rate-cards"
+                href="/arena-dashboard/domestic-rates-old"
               />
               {isArenaAdmin && (
                 <>
@@ -600,7 +607,7 @@ async function ArenaOverviewBody() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-semibold">Active Rate Cards</CardTitle>
                 <Button variant="ghost" size="sm" className="gap-1 text-xs h-7" asChild>
-                  <Link href="/arena-dashboard/rate-cards">Manage</Link>
+                  <Link href="/arena-dashboard/domestic-rates-old">Manage</Link>
                 </Button>
               </div>
             </CardHeader>
@@ -684,7 +691,7 @@ async function ArenaOverviewBody() {
                             {org.name}
                           </span>
                           {org.isBusinessAssociate && (
-                            <Badge variant="secondary" className="ml-2 text-[10px] px-1.5 h-4">
+                            <Badge variant="secondary" className="ml-2 text-[10px] v2:text-xs px-1.5 h-4">
                               BA
                             </Badge>
                           )}

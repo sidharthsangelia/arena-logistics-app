@@ -53,7 +53,7 @@ export default function Toolbar({
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   active
                     ? "border-blue-600 bg-blue-600 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-600"
+                    : "border-border bg-card text-muted-foreground hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400"
                 }`}
               >
                 {active && <X className="h-2.5 w-2.5" />}
@@ -64,7 +64,7 @@ export default function Toolbar({
         {isArena && activeCarriers.length > 0 && (
           <button
             onClick={clearCarrierFilters}
-            className="text-xs text-slate-400 hover:text-slate-600 underline underline-offset-2"
+            className="text-xs text-subtle-foreground hover:text-muted-foreground underline underline-offset-2"
           >
             Clear
           </button>
@@ -74,7 +74,7 @@ export default function Toolbar({
       {/* Sort */}
       <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
         <SelectTrigger className="h-8 w-44 text-xs gap-1.5">
-          <ArrowUpDown className="h-3 w-3 text-slate-400 shrink-0" />
+          <ArrowUpDown className="h-3 w-3 text-subtle-foreground shrink-0" />
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -86,13 +86,13 @@ export default function Toolbar({
       </Select>
 
       {/* View toggle */}
-      <div className="flex items-center rounded-md border border-slate-200 overflow-hidden h-8">
+      <div className="flex items-center rounded-md border border-border overflow-hidden h-8">
         <button
           onClick={() => setViewMode("grid")}
           className={`flex items-center justify-center w-8 h-full transition-colors ${
             viewMode === "grid"
-              ? "bg-slate-800 text-white"
-              : "bg-white text-slate-500 hover:bg-slate-50"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card text-muted-foreground hover:bg-muted"
           }`}
           aria-label="Grid view"
         >
@@ -100,10 +100,10 @@ export default function Toolbar({
         </button>
         <button
           onClick={() => setViewMode("list")}
-          className={`flex items-center justify-center w-8 h-full transition-colors border-l border-slate-200 ${
+          className={`flex items-center justify-center w-8 h-full transition-colors border-l border-border ${
             viewMode === "list"
-              ? "bg-slate-800 text-white"
-              : "bg-white text-slate-500 hover:bg-slate-50"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card text-muted-foreground hover:bg-muted"
           }`}
           aria-label="List view"
         >

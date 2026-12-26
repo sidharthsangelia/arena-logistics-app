@@ -36,20 +36,22 @@ const LOCATION_BASE =
   "https://ws.aramex.net/ShippingAPI.V2/Location/Service_1_0.svc/json";
 
 /**
- * Generous, and deliberately so.
+ * Generous, but inside the 60 s Inngest route (app/api/inngest/route.ts).
  *
  * CreateShipments renders a label as part of the same call, which is slower
- * than a rate lookup by an order of magnitude. Cutting this short would abort a
- * booking that Aramex is in the middle of accepting — the single worst outcome
- * available here, because the export then exists and we do not know its AWB.
+ * than a rate lookup by an order of magnitude. Cutting it short can abort a
+ * booking Aramex is in the middle of accepting. It used to be 90 s, but the
+ * route is killed at 60 s anyway, and a killed step tells nobody anything:
+ * timing out here first means the adapter's "outcome unknown, check the panel"
+ * error is what ops read. Raise both together if the route's limit is raised.
  */
 const BOOKING_TIMEOUT_MS = Number(
-  process.env.ARAMEX_BOOKING_TIMEOUT_MS ?? 90_000,
+  process.env.ARAMEX_BOOKING_TIMEOUT_MS ?? 50_000,
 );
 
 /** Downloading a rendered PDF. Nothing is at stake if this one gives up. */
 const DOCUMENT_TIMEOUT_MS = Number(
-  process.env.ARAMEX_DOCUMENT_TIMEOUT_MS ?? 60_000,
+  process.env.ARAMEX_DOCUMENT_TIMEOUT_MS ?? 45_000,
 );
 
 /**

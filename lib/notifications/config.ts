@@ -25,6 +25,7 @@ export const NOTIFICATION_KINDS = [
   "RATE_SWEEP_DEGRADED",
   "SHIPMENT_STATUS",
   "ARENA_MESSAGE",
+  "REWARDS",
 ] as const;
 
 export type NotificationKindKey = (typeof NOTIFICATION_KINDS)[number];
@@ -66,6 +67,9 @@ export const NOTIFICATION_KIND_META: Record<
   },
   SHIPMENT_STATUS: { label: "Shipment updates", scope: "ORG", money: false },
   ARENA_MESSAGE: { label: "Messages from Arena", scope: "ORG", money: false },
+  // Points are the customer's own, so this is an org kind like any other; the
+  // money flag only matters on the arena side.
+  REWARDS: { label: "Rewards", scope: "ORG", money: false },
 };
 
 // ---------------------------------------------------------------------------
@@ -96,6 +100,7 @@ export const TENANT_INBOX_FILTERS = {
   all: { label: "Everything", kinds: null },
   shipments: { label: "Shipment updates", kinds: ["SHIPMENT_STATUS"] },
   messages: { label: "From Arena", kinds: ["ARENA_MESSAGE"] },
+  rewards: { label: "Rewards", kinds: ["REWARDS"] },
 } as const;
 
 export type ArenaInboxFilter = keyof typeof ARENA_INBOX_FILTERS;
@@ -203,5 +208,6 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 }

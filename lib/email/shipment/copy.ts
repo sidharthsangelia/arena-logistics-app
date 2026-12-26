@@ -25,6 +25,12 @@ export interface ShipmentEmailContext {
   weightLabel: string | null; // "12.50 kg"
   trackingNumber: string | null; // HAWB, once ops has it
   trackingUrl: string | null; // carrier public tracking page, once available
+  /**
+   * Reward points the booking earns (rewardsSystem.md 18.3). Set only when the
+   * reader is the account that earns them, never a business associate's
+   * client, who has no points and should not learn the BA's.
+   */
+  pointsEarned?: number | null;
 }
 
 export interface MilestoneCopy {
@@ -71,6 +77,11 @@ export function getMilestoneCopy(
         paragraphs: [
           `Thank you for booking with us. We have received your shipment ${ctx.shipmentNumber} from ${route}, and it now has our full attention.`,
           `Here is what happens next. Our team will confirm your booking directly with the carrier and generate your airway bill. This usually takes a little time, so please do not worry if you do not see a tracking number right away. As soon as your airway bill is issued, we will send it to you along with everything you need to follow the journey.`,
+          ...(ctx.pointsEarned
+            ? [
+                `This booking earns you ${ctx.pointsEarned.toLocaleString("en-IN")} reward points. They unlock when the shipment is delivered, and you can use them on a future booking.`,
+              ]
+            : []),
           `You are in good hands. If anything at all comes up in the meantime, simply reply to this email and a real person on our team will get back to you.`,
         ],
         nextSteps: [

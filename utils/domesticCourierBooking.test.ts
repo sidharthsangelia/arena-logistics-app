@@ -128,6 +128,7 @@ function makeShipmentRow(overrides: Record<string, unknown> = {}) {
     domesticTrackingUrl: null,
     domesticLabelDocumentId: null,
     org: { name: "Khan Exports" },
+    documents: [],
     pickupAddress: address,
     deliveryAddress: {
       ...address,

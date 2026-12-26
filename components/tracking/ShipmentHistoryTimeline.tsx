@@ -265,7 +265,7 @@ function ScanRow({
       />
       <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-foreground">
         <span className={cn(isLatest && "font-medium")}>{scan.status}</span>
-        <span className="rounded border px-1 py-px text-[10px] font-medium leading-none text-muted-foreground">
+        <span className="rounded border px-1 py-px text-[10px] v2:text-xs font-medium leading-none text-muted-foreground">
           {tag}
         </span>
       </p>

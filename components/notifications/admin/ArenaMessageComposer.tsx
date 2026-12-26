@@ -371,13 +371,13 @@ export function ArenaMessageComposer({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm">{org.label}</span>
                           {!org.email && (
-                            <span className="block text-[11px] text-amber-700">
+                            <span className="block text-[11px] v2:text-xs text-amber-700 dark:text-amber-400">
                               No email address on file
                             </span>
                           )}
                         </span>
                         {org.isBusinessAssociate && (
-                          <Badge variant="outline" className="shrink-0 text-[10px]">
+                          <Badge variant="outline" className="shrink-0 text-[10px] v2:text-xs">
                             BA
                           </Badge>
                         )}
@@ -415,7 +415,7 @@ export function ArenaMessageComposer({
                   Reaches people who are not logged in. Use it when waiting for
                   somebody to open the dashboard is not good enough.
                   {alsoEmail && withoutEmail > 0 && (
-                    <span className="mt-1 block text-amber-700">
+                    <span className="mt-1 block text-amber-700 dark:text-amber-400">
                       {withoutEmail} of these {withoutEmail === 1 ? "has" : "have"} no
                       email address on file and will only get the notification.
                     </span>

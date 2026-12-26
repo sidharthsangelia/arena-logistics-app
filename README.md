@@ -209,7 +209,7 @@ These exist only for:
 
 They replaced `app/api/rates/route.ts`, which was unauthenticated and returned
 raw un-marked-up vendor cost to anyone who posted to it. That route is deleted.
-The contract for the new ones is [publicApi.md](publicApi.md).
+The contract for the new ones is [publicApi.md](docs/publicApi.md).
 
 Each route stays a thin HTTP layer. Responsibilities:
 

@@ -214,7 +214,7 @@ export function ClientExceptionsPanel({ orgEnabled }: { orgEnabled: boolean }) {
                   {row.email ? (
                     row.email
                   ) : (
-                    <span className="text-amber-700">
+                    <span className="text-amber-700 dark:text-amber-400">
                       No email on file, so this client cannot be emailed either way
                     </span>
                   )}

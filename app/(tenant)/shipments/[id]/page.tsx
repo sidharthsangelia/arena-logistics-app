@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/utils/db";
@@ -22,6 +22,10 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { getShipmentTaxInvoiceAction } from "@/actions/invoices/taxInvoices.action";
+
+// Read by both the quick downloads at the top and the Documents section, so
+// one render asks for it once.
+const getShipmentTaxInvoice = cache(getShipmentTaxInvoiceAction);
 import { PackageBoxList } from "@/components/booking/PackageBoxList";
 import {
   ShipmentHistory,
@@ -35,8 +39,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { waybillOutlook } from "@/lib/booking/carrierBookingStall";
+import { waybillHelpDedupeKey } from "@/lib/booking/waybillHelp";
+import { WaybillDelayedNotice } from "@/components/shipments/WaybillDelayedNotice";
 import { brandServiceName } from "@/lib/branding/serviceName";
 import { STATUS_CONFIG } from "@/utils/statusConfigColors";
+import { TrackingActions } from "@/components/shipments/TrackingActions";
+import { BookAgainButton } from "@/components/shipments/BookAgainButton";
+import { CopyIcon } from "@/components/booking/CopyButton";
+import { shareTrackingPath } from "@/lib/tracking/shareLink";
 import {
   toNumber,
   formatMoney,
@@ -49,6 +60,7 @@ import { formatEnumLabel } from "@/utils/helpers";
 import { SHIPMENT_TYPE_INFO, shipmentTypeLabel } from "@/lib/booking/cargo";
 import {
   HeaderSkeleton,
+  QuickDownloadsSkeleton,
   StatusSkeleton,
   FirstMileSkeleton,
   AddressesSkeleton,
@@ -128,6 +140,10 @@ async function getShipment(id: string, orgId: string) {
       intlCarrierName: true,
       intlLabelDocumentId: true,
       quotedTotal: true,
+      pointsRedeemed: true,
+      couponDiscount: true,
+      coupon: { select: { code: true, title: true } },
+      netPayable: true,
       currency: true,
       markupPercentApplied: true,
       chargesSnapshot: true,
@@ -524,7 +540,7 @@ function JourneyRail({ currentStatus }: { currentStatus: ShipmentStatus }) {
       {/* Filled track up to the active step */}
       {activeIdx > 0 && (
         <div
-          className="absolute left-0 top-2.75 h-px bg-foreground/40 transition-all duration-500"
+          className="absolute left-0 top-2.75 h-px bg-foreground/40 transition-all duration-500 v2:bg-primary"
           style={{
             width: `${(activeIdx / (JOURNEY_STEPS.length - 1)) * 100}%`,
           }}
@@ -546,14 +562,14 @@ function JourneyRail({ currentStatus }: { currentStatus: ShipmentStatus }) {
               <div
                 className={cn(
                   "relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-background transition-colors duration-300",
-                  isDone && "bg-foreground",
-                  isActive && "ring-2 ring-inset ring-foreground",
+                  isDone && "bg-foreground v2:bg-primary",
+                  isActive && "ring-2 ring-inset ring-foreground v2:ring-primary",
                   !isDone && !isActive && "ring-1 ring-inset ring-border",
                 )}
               >
-                {isDone && <Check className="h-3 w-3 text-background" />}
+                {isDone && <Check className="h-3 w-3 text-background v2:text-primary-foreground" />}
                 {isActive && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-foreground v2:bg-primary" />
                 )}
               </div>
               <span
@@ -636,9 +652,12 @@ async function ShipmentHeader({
       {/* Identity + price */}
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
-          <h1 className="font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {s.shipmentNumber}
-          </h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {s.shipmentNumber}
+            </h1>
+            <CopyIcon value={s.shipmentNumber} label="Shipment number" className="size-8 [&_svg]:size-4" />
+          </div>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">
               {isDomestic ? "Domestic" : "International"}
@@ -670,6 +689,8 @@ async function ShipmentHeader({
           </p>
         </div>
       </div>
+
+      <StatusHeroV2 s={s} />
 
       {/* Route */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
@@ -746,6 +767,97 @@ async function ShipmentHeader({
   );
 }
 
+// ---------------------------------------------------------------------------
+// New look (UI_V2, docs/uiUxReview.md 7.5): the current status and what
+// happens next move up into a raised card between the shipment number and the
+// route, so the one question a customer opens this page with is answered first.
+// Rendered alongside the current Status section and switched by CSS (`v2:`),
+// same as the skeletons, so both looks stay one render.
+// ---------------------------------------------------------------------------
+
+const NEXT_STEP: Record<ShipmentStatus, string> = {
+  DRAFT: "Finish the booking to send it to us.",
+  PENDING_PAYMENT: "Complete the payment to confirm the booking.",
+  BOOKED: "Our team picks it up for processing next.",
+  PROCESSING: "Next, it is handed over for transport and the tracking number appears here.",
+  DOCUMENTS_PENDING: "Send the documents our team asked for. Check your email for the list.",
+  IN_TRANSIT: "Next, it goes out for delivery at the destination.",
+  CUSTOMS_HOLD: "Our team is working with customs and will contact you if anything is needed.",
+  ON_HOLD: "Our team will be in touch with details.",
+  OUT_FOR_DELIVERY: "The receiver should get it today.",
+  DELIVERED: "Nothing left to do. Your invoice and documents are below.",
+  CANCELLED: "Nothing left to do. Contact support if you need help.",
+};
+
+function trackingNumberOf(s: Awaited<ShipmentPromise>) {
+  // Whichever waybill is on file, in the same order StatusSection and the
+  // tracker use.
+  return s.mode === "DOMESTIC"
+    ? s.domesticAwbNumber
+    : (s.intlAwbNumber ?? s.hawbNumber ?? s.mawbNumber);
+}
+
+/** The receiver's link, once the shipment is paid for (lib/tracking/publicTrack.ts refuses earlier ones). */
+function sharePathOf(s: { shipmentNumber: string; status: ShipmentStatus }) {
+  return s.status === "DRAFT" || s.status === "PENDING_PAYMENT" ? null : shareTrackingPath(s.shipmentNumber);
+}
+
+function StatusHeroV2({ s }: { s: Awaited<ShipmentPromise> }) {
+  const cfg = STATUS_CONFIG[s.status];
+  const { cancelled } = getJourneyState(s.status);
+  const trackingNumber = trackingNumberOf(s);
+  const needsYou = s.status === "DOCUMENTS_PENDING" || s.status === "PENDING_PAYMENT" || s.status === "DRAFT";
+
+  return (
+    <section
+      aria-label="Current status"
+      className="hidden space-y-6 rounded-xl bg-card p-6 shadow-raised ring-1 ring-border v2:block"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0 max-w-2xl">
+          <p className="text-meta text-muted-foreground">Current status</p>
+          <p className="mt-1 flex items-center gap-2.5 text-lead text-foreground">
+            <span className={cn("size-2.5 shrink-0 rounded-full", cfg.dotClassName)} />
+            {cfg.label}
+          </p>
+          <p className="mt-1 text-body text-muted-foreground">{cfg.description}</p>
+          <p
+            className={cn(
+              "mt-3 flex items-center gap-1.5 text-label",
+              needsYou ? "text-tone-warning" : "text-foreground",
+            )}
+          >
+            <ArrowRight className="size-3.5 shrink-0" />
+            {NEXT_STEP[s.status]}
+          </p>
+        </div>
+
+        <div className="shrink-0 text-right">
+          <p className="text-meta text-muted-foreground">Tracking number</p>
+          <p
+            className={cn(
+              "mt-1 h-6",
+              trackingNumber
+                ? "font-mono text-base font-semibold tracking-tight text-foreground"
+                : "text-body leading-6 text-muted-foreground",
+            )}
+          >
+            {trackingNumber ?? "Not added yet"}
+            {trackingNumber && (
+              <CopyIcon value={trackingNumber} label="Tracking number" className="ml-1 -mr-1 align-[-0.3em]" />
+            )}
+          </p>
+          {s.status !== "DRAFT" && (
+            <TrackingActions className="mt-3" shipmentNumber={s.shipmentNumber} sharePath={sharePathOf(s)} />
+          )}
+        </div>
+      </div>
+
+      {!cancelled && <JourneyRail currentStatus={s.status} />}
+    </section>
+  );
+}
+
 async function StatusSection({
   shipmentPromise,
 }: {
@@ -764,7 +876,7 @@ async function StatusSection({
     : (s.intlAwbNumber ?? s.hawbNumber ?? s.mawbNumber);
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 v2:hidden">
       <SectionTitle>Status</SectionTitle>
 
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -794,7 +906,13 @@ async function StatusSection({
             )}
           >
             {trackingNumber ?? "Not added yet"}
+            {trackingNumber && (
+              <CopyIcon value={trackingNumber} label="Tracking number" className="ml-1 -mr-1 align-[-0.3em]" />
+            )}
           </p>
+          {s.status !== "DRAFT" && (
+            <TrackingActions className="mt-3" shipmentNumber={s.shipmentNumber} sharePath={sharePathOf(s)} />
+          )}
         </div>
       </div>
 
@@ -1003,6 +1121,38 @@ async function PricingSection({
                 {formatMoney(s.quotedTotal, s.currency, { fallback: "Not set" })}
               </dd>
             </div>
+
+            {/* Coupon and reward points used on this booking, and what the
+                customer pays after them, wallet or hub. The total above stays
+                the service price. */}
+            {s.netPayable !== null && (s.pointsRedeemed || Number(s.couponDiscount ?? 0) > 0) ? (
+              <>
+                {Number(s.couponDiscount ?? 0) > 0 && (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-sm text-muted-foreground">
+                      {s.coupon?.code ? `Coupon (${s.coupon.code})` : s.coupon?.title ?? "Coupon"}
+                    </dt>
+                    <dd className="text-sm tabular-nums text-foreground">
+                      −{formatMoney(s.couponDiscount, s.currency)}
+                    </dd>
+                  </div>
+                )}
+                {s.pointsRedeemed ? (
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-sm text-muted-foreground">Reward points used</dt>
+                  <dd className="text-sm tabular-nums text-foreground">
+                    −{formatMoney(s.pointsRedeemed, s.currency)}
+                  </dd>
+                </div>
+                ) : null}
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-sm font-medium text-foreground">You pay</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-foreground">
+                    {formatMoney(s.netPayable, s.currency)}
+                  </dd>
+                </div>
+              </>
+            ) : null}
           </dl>
         </div>
       </details>
@@ -1114,13 +1264,104 @@ function PendingNote({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * The carrier's waybill label, from whichever mode applies. Shared by the quick
+ * downloads and the Documents section so the two can never offer different files.
+ */
+function carrierLabelDoc(s: Awaited<ShipmentPromise>) {
+  const id = s.mode === "DOMESTIC" ? s.domesticLabelDocumentId : s.intlLabelDocumentId;
+  return id ? (s.documents.find((d) => d.id === id) ?? null) : null;
+}
+
+/**
+ * The label the top "Download label" button hands out: Arena's own rendering
+ * of the waybill (lib/labels/awb) whenever one was generated, otherwise the
+ * carrier's. Both carry the same AWB barcode, so either scans; ours is the one
+ * we want customers printing. Read off arenaLabelDocumentId for any mode, so a
+ * mode that starts generating it later is picked up with no change here.
+ */
+function preferredLabelDoc(s: Awaited<ShipmentPromise>) {
+  const arena = s.arenaLabelDocumentId
+    ? (s.documents.find((d) => d.id === s.arenaLabelDocumentId) ?? null)
+    : null;
+  return arena ?? carrierLabelDoc(s);
+}
+
+/**
+ * The two files a customer comes back for, at the top of the page so they need
+ * no scrolling: the shipping label and Arena's tax invoice. Always two buttons,
+ * disabled until the file exists, so nothing moves when they become ready. The
+ * full detail (delays, the second label, supporting files) stays in Documents.
+ */
+async function QuickDownloads({
+  shipmentPromise,
+}: {
+  shipmentPromise: ShipmentPromise;
+}) {
+  const s = await shipmentPromise;
+  const invoice = await getShipmentTaxInvoice(s.id);
+  const label = preferredLabelDoc(s);
+  const invoiceReady =
+    !!invoice && invoice.generationStatus === "READY" && !!invoice.fileUrl;
+
+  return (
+    <div className="flex items-center gap-2">
+      <QuickDownloadButton
+        href={label?.fileUrl ?? null}
+        fileName={label?.fileName}
+        icon={Printer}
+        ready="Download label"
+        pending="Label pending"
+      />
+      <QuickDownloadButton
+        href={invoiceReady ? (invoice.fileUrl as string) : null}
+        fileName={invoice?.fileName}
+        icon={Receipt}
+        ready="Download invoice"
+        pending="Invoice pending"
+      />
+    </div>
+  );
+}
+
+function QuickDownloadButton({
+  href,
+  fileName,
+  icon: Icon,
+  ready,
+  pending,
+}: {
+  href: string | null;
+  fileName?: string | null;
+  icon: React.ComponentType<{ className?: string }>;
+  ready: string;
+  pending: string;
+}) {
+  if (!href) {
+    return (
+      <Button variant="outline" size="sm" disabled>
+        <Icon className="mr-1.5 h-4 w-4" />
+        {pending}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a href={href} target="_blank" rel="noopener noreferrer" download={fileName ?? undefined}>
+        <Icon className="mr-1.5 h-4 w-4" />
+        {ready}
+      </a>
+    </Button>
+  );
+}
+
 async function DocumentsSection({
   shipmentPromise,
 }: {
   shipmentPromise: ShipmentPromise;
 }) {
   const s = await shipmentPromise;
-  const invoice = await getShipmentTaxInvoiceAction(s.id);
+  const invoice = await getShipmentTaxInvoice(s.id);
 
   // Domestic and international both produce a waybill we booked, so the label
   // group is resolved from whichever of the two applies rather than being
@@ -1162,6 +1403,25 @@ async function DocumentsSection({
   // Legacy rows, and exports placed by hand before automatic booking existed,
   // sit at NOT_REQUIRED and show nothing rather than a promise we cannot keep.
   const showLabel = bookingStatus !== "NOT_REQUIRED";
+
+  // "Usually ready within a minute" stops being true once the booking failed
+  // or has been silent past the stall window; then the customer is told how to
+  // reach a person instead. See lib/booking/carrierBookingStall.ts.
+  const outlook = waybillOutlook({
+    status: bookingStatus,
+    hasLabel: Boolean(labelDoc),
+    since: s.bookedAt ?? s.createdAt,
+    lastActivity: s.updatedAt,
+  });
+  const labelDelayed = showLabel && outlook === "delayed";
+  const helpAlreadyRequested = labelDelayed
+    ? Boolean(
+        await prisma.notification.findFirst({
+          where: { dedupeKey: waybillHelpDedupeKey(s.id) },
+          select: { id: true },
+        }),
+      )
+    : false;
 
   const invoiceReady =
     !!invoice && invoice.generationStatus === "READY" && !!invoice.fileUrl;
@@ -1214,11 +1474,8 @@ async function DocumentsSection({
                       href={labelDoc.fileUrl}
                       fileName={labelDoc.fileName}
                     />
-                  ) : bookingStatus === "FAILED" ? (
-                    <PendingNote>
-                      Our team is arranging this. Your booking and payment are
-                      safe.
-                    </PendingNote>
+                  ) : labelDelayed ? (
+                    <PendingNote>Delayed</PendingNote>
                   ) : (
                     <PendingNote>
                       Usually ready within a minute of booking.
@@ -1226,6 +1483,14 @@ async function DocumentsSection({
                   )
                 }
               />
+
+              {labelDelayed && (
+                <WaybillDelayedNotice
+                  shipmentId={s.id}
+                  shipmentNumber={s.shipmentNumber}
+                  alreadyReported={helpAlreadyRequested}
+                />
+              )}
 
               {/* Arena's own rendering of the same waybill. Only ever shown
                   once it exists: a customer waiting on a label should be
@@ -1504,13 +1769,22 @@ export default async function ShipmentDetailPage({
       <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-5xl px-6 py-8 sm:px-8 sm:py-10">
           {/* ── Back nav — static, never blocked ── */}
-          <Link
-            href="/shipments"
-            className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-            All shipments
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href="/shipments"
+              className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+              All shipments
+            </Link>
+            <div className="flex items-center gap-2">
+              {/* Needs only the id, so it is never behind the loading state. */}
+              <BookAgainButton shipmentId={id} />
+              <Suspense fallback={<QuickDownloadsSkeleton />}>
+                <QuickDownloads shipmentPromise={shipmentPromise} />
+              </Suspense>
+            </div>
+          </div>
 
           <div className="mt-8 space-y-12">
             <Suspense fallback={<HeaderSkeleton />}>

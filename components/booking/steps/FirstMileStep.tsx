@@ -25,6 +25,7 @@ import {
 } from "@/lib/booking/firstMile";
 import { RateOptionPicker, quoteToServiceOption, quoteKey } from "../RateOptionPicker";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HelpHint } from "@/components/help/HelpHint";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -167,7 +168,10 @@ export default function FirstMileStep({
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Pick your door-pickup courier</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            Pick your door-pickup courier
+            <HelpHint slug="door-pickup" label="How pickup works" />
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             A local courier collects your parcel and takes it to our carrier
             hub. We&apos;ve pre-picked the cheapest; open any card to see the

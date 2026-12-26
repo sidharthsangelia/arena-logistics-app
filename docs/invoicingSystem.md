@@ -265,8 +265,8 @@ otherwise ask, every time.
 
 ### Notes on the PDF
 
-Run `npx tsx scripts/renderSampleInvoice.tsx` to write `sample-invoice.pdf` and
-`sample-invoice-domestic.pdf` from fixed sample data. Use both whenever the
+Run `npx tsx scripts/renderSampleInvoice.tsx` to write `docs/samples/sample-invoice-*.pdf` and
+`docs/samples/sample-invoice-domestic-*.pdf` from fixed sample data. Use both whenever the
 template changes: the export exercises HSN codes, declared values, a customs
 category and IGST; the domestic one exercises a shipment with none of those, an
 unregistered buyer, CGST plus SGST and a cash on delivery note. A template

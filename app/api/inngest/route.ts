@@ -23,9 +23,15 @@ import { inngest } from "@/lib/inngest/client";
 import { bookDomesticCourier } from "@/lib/inngest/functions/bookDomesticCourier";
 import { bookFirstMilePickup } from "@/lib/inngest/functions/bookFirstMilePickup";
 import { bookInternationalCarrier } from "@/lib/inngest/functions/bookInternationalCarrier";
+import { flagStalledCarrierBookings } from "@/lib/inngest/functions/flagStalledCarrierBookings";
 import { finaliseRateSweep } from "@/lib/inngest/functions/finaliseRateSweep";
 import { generateShipmentInvoice } from "@/lib/inngest/functions/generateShipmentInvoice";
+import { issueCreditNote } from "@/lib/inngest/functions/issueCreditNote";
 import { planRateSweep } from "@/lib/inngest/functions/planRateSweep";
+import { prepareImportPdfs } from "@/lib/inngest/functions/prepareImportPdfs";
+import { rewardsDaily } from "@/lib/inngest/functions/rewardsDaily";
+import { rewardsMonthly } from "@/lib/inngest/functions/rewardsMonthly";
+import { rewardsWeekly } from "@/lib/inngest/functions/rewardsWeekly";
 import { sweepRateLane } from "@/lib/inngest/functions/sweepRateLane";
 import { syncCarrierTracking } from "@/lib/inngest/functions/syncCarrierTracking";
 
@@ -36,7 +42,9 @@ export const { GET, POST, PUT } = serve({
   client: inngest,
   functions: [
     generateShipmentInvoice,
+    issueCreditNote,
     bookDomesticCourier,
+    flagStalledCarrierBookings,
     bookInternationalCarrier,
     bookFirstMilePickup,
 
@@ -53,5 +61,14 @@ export const { GET, POST, PUT } = serve({
     // Every 4 hours: move shipment status from carrier scans, batched so one
     // step covers 50 shipments. See the cost note in its file.
     syncCarrierTracking,
+
+    // PDFs for a range of bulk-imported invoices, ten per step. See its file.
+    prepareImportPdfs,
+
+    // Daily: point expiry, missed-sync catch-up, held welcome bonuses,
+    // anniversaries and the ledger reconciliation. See its file.
+    rewardsDaily,
+    rewardsMonthly,
+    rewardsWeekly,
   ],
 });

@@ -40,7 +40,7 @@ import {
   ShipmentStatus,
 } from "@/generated/prisma";
 import { prisma } from "@/utils/db";
-import { BookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
+import { isBookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
 import type { CanonicalBookingRequest } from "@/lib/booking-adapters/core/types";
 import { resolveBookingAdapter } from "@/lib/booking-adapters/vendors/domestic.booking.index";
 import {
@@ -56,7 +56,10 @@ import {
   renderArenaLabelForShipment,
   uploadArenaLabel,
 } from "@/lib/labels/awb/filing";
-import { notifyCourierBookingFailed } from "@/lib/notifications/emit";
+import {
+  notifyCourierBookingFailed,
+  notifyCustomerLabelDelayed,
+} from "@/lib/notifications/emit";
 
 import {
   domesticCourierRequested,
@@ -189,10 +192,41 @@ function requireAdapter(vendorId: string) {
  * here. Everything else is left to Inngest's backoff.
  */
 function rethrowAsInngestError(err: unknown): never {
-  if (err instanceof BookingAdapterError && !err.retriable) {
+  if (isBookingAdapterError(err) && !err.retriable) {
     throw new NonRetriableError(err.message);
   }
   throw err;
+}
+
+/**
+ * Record an order id the vendor has just issued. Three tries a second apart,
+ * because the alternative to this write landing is an order at the vendor that
+ * nothing on our side knows about.
+ */
+async function persistOrderId(
+  shipmentId: string,
+  vendorOrderId: string,
+  vendorName: string,
+): Promise<void> {
+  let lastError: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      await prisma.shipment.update({
+        where: { id: shipmentId },
+        data: { domesticCourierOrderId: vendorOrderId },
+      });
+      return;
+    } catch (err) {
+      lastError = err;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  Sentry.captureException(lastError, {
+    tags: { location: "bookDomesticCourier:persistOrderId", shipmentId },
+  });
+  throw new NonRetriableError(
+    `${vendorName} created order ${vendorOrderId}, but it could not be saved on the shipment. Record it by hand; do not retry, or a second order is created.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -250,6 +284,11 @@ export const bookDomesticCourier = inngest.createFunction(
         // Sentry already has the original failure; a notification that cannot
         // be written must not mask it.
       });
+
+      // Only when the row really is FAILED now (a label-only failure on a
+      // booking that already has its AWB still is, and the label is what the
+      // customer is missing). Never throws.
+      if (shipment) await notifyCustomerLabelDelayed(shipmentId);
     },
   },
 
@@ -419,6 +458,13 @@ export const bookDomesticCourier = inngest.createFunction(
       });
 
       pickupPointId = registered.pickupPointId;
+
+      // Some vendors refuse a booking from a pickup point registered moments
+      // ago (Delipack: "wait a minute"). A durable sleep, so it costs no
+      // function time and survives a redeploy.
+      if (registered.settleSeconds && registered.settleSeconds > 0) {
+        await step.sleep("let-pickup-point-settle", `${Math.ceil(registered.settleSeconds)}s`);
+      }
     }
 
     // ── 4. The order ────────────────────────────────────────────────────────
@@ -428,9 +474,31 @@ export const bookDomesticCourier = inngest.createFunction(
       const created = await step.run("create-order", async () => {
         const adapter = requireAdapter(prepared.vendorId);
 
-        // Only on a retry, and only then: this is a round trip that exists
-        // solely to catch a push whose response we lost.
-        if (attempt > 0) {
+        // Read fresh, not from `prepared`: an earlier attempt of THIS step may
+        // have written the order id and then died before Inngest recorded it.
+        const current = await prisma.shipment.findUniqueOrThrow({
+          where: { id: shipmentId },
+          select: {
+            domesticCourierOrderId: true,
+            domesticCourierBookedAt: true,
+          },
+        });
+        if (current.domesticCourierOrderId) {
+          return {
+            vendorOrderId: current.domesticCourierOrderId,
+            recovered: true,
+          };
+        }
+
+        // domesticCourierBookedAt is stamped just BEFORE the vendor call (see
+        // below). Set with no order id means an earlier attempt reached the
+        // vendor and never came back: killed by the platform, or a crash we
+        // could not classify. The order may exist.
+        const earlierPushUnanswered = current.domesticCourierBookedAt !== null;
+
+        // A round trip that exists solely to catch a push whose response we
+        // lost, so only on a retry or after an unanswered push.
+        if (attempt > 0 || earlierPushUnanswered) {
           const existing = await adapter.findExistingOrder(
             prepared.request.reference,
           );
@@ -446,24 +514,49 @@ export const bookDomesticCourier = inngest.createFunction(
           }
         }
 
-        try {
-          const result = await adapter.createOrder(
-            prepared.request,
-            pickupPointId,
+        // The vendor cannot be asked, so sending again is how one booking
+        // becomes two consignments. Ops clear this by pressing Retry after
+        // checking the vendor panel (retryDomesticCourierBooking).
+        if (earlierPushUnanswered && !adapter.canFindExistingOrder) {
+          throw new NonRetriableError(
+            `An earlier attempt sent this order to ${adapter.vendorName} at ${current.domesticCourierBookedAt!.toISOString()} and never got an answer, and ${adapter.vendorName} cannot be asked whether it landed. ` +
+              `Check the ${adapter.vendorName} panel for ${prepared.request.displayReference}: if the order is there, record its AWB by hand; if not, press Retry.`,
           );
+        }
 
-          await prisma.shipment.update({
-            where: { id: shipmentId },
-            data: {
-              domesticCourierOrderId: result.vendorOrderId,
-              domesticCourierBookedAt: new Date(),
-            },
-          });
+        // The marker, written before the call so a run killed mid-call leaves
+        // evidence that the vendor may hold an order.
+        await prisma.shipment.update({
+          where: { id: shipmentId },
+          data: { domesticCourierBookedAt: new Date() },
+        });
 
-          return { vendorOrderId: result.vendorOrderId, recovered: false };
+        let result;
+        try {
+          result = await adapter.createOrder(prepared.request, pickupPointId);
         } catch (err) {
+          // An adapter error that does not say "outcome unknown" created
+          // nothing at the vendor: a check before the call (missing provider,
+          // bad data), or a refusal the vendor answered. The marker is lifted
+          // so a retry, or ops pressing Retry, is not told an order may exist.
+          // Kept only for an unknown outcome or a crash we cannot classify.
+          if (isBookingAdapterError(err) && !err.outcomeUnknown) {
+            await prisma.shipment
+              .update({
+                where: { id: shipmentId },
+                data: { domesticCourierBookedAt: null },
+              })
+              .catch(() => undefined);
+          }
           rethrowAsInngestError(err);
         }
+
+        // The order exists at the vendor now. If recording it fails, a step
+        // retry would find the marker and stop, so try hard here first, then
+        // stop with the order id in the message for ops to record by hand.
+        await persistOrderId(shipmentId, result.vendorOrderId, adapter.vendorName);
+
+        return { vendorOrderId: result.vendorOrderId, recovered: false };
       });
 
       vendorOrderId = created.vendorOrderId;

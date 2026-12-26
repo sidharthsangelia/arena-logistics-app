@@ -57,6 +57,7 @@ import {
   type KycDocConfig,
   type KycDocKey,
 } from "@/lib/booking/kyc";
+import { HelpHint } from "@/components/help/HelpHint";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -116,8 +117,8 @@ function ReadyRow({
   onChange: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-card px-3.5 py-2.5">
-      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+    <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-card px-3.5 py-2.5 dark:border-emerald-900">
+      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium leading-tight">{label}</p>
         <p className="truncate text-xs text-muted-foreground">{fileName}</p>
@@ -160,11 +161,11 @@ function ExistingDocConsent({
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
             {formatBytes(doc.fileSize)}
             {doc.verifiedAt ? (
-              <span className="flex items-center gap-1 text-emerald-600">
+              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                 · <ShieldCheck className="h-3 w-3" /> Verified
               </span>
             ) : (
-              <span className="flex items-center gap-1 text-amber-600">
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
                 · <Clock className="h-3 w-3" /> Pending review
               </span>
             )}
@@ -577,8 +578,12 @@ export default function KycStep({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           {isDomestic ? "Proof of identity" : "Documents for customs"}
+          <HelpHint
+            slug={isDomestic ? "identity-documents" : "export-documents"}
+            label={isDomestic ? "Why we ask" : "Which ones do I need?"}
+          />
         </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {isDomestic
@@ -617,7 +622,7 @@ export default function KycStep({
           <span className="font-medium">
             {isDomestic ? "Domestic shipment" : `${TYPE_LABEL[shipmentType]} shipment`}
           </span>
-          <span className={cn("text-xs", allDone ? "text-emerald-600" : "text-muted-foreground")}>
+          <span className={cn("text-xs", allDone ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
             {allDone ? (
               <span className="flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" /> All required documents ready
@@ -640,7 +645,7 @@ export default function KycStep({
       )}
 
       {loadError && !loadingDocs && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           Could not load saved documents ({loadError}). You can still upload below.
         </div>

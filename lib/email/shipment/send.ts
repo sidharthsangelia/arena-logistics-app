@@ -122,6 +122,7 @@ async function resolveShipmentEmailTarget(
       vendorTrackingUrl: true,
       firstMileTrackingNumber: true,
       firstMileTrackingUrl: true,
+      pointsEarned: true,
       client: {
         select: {
           email: true,
@@ -257,6 +258,13 @@ async function resolveShipmentEmailTarget(
       : null,
     trackingNumber: shipment.hawbNumber?.trim() || null,
     trackingUrl: shipment.vendorTrackingUrl?.trim() || null,
+    // Points belong to the account. A BA's client never hears about them; a
+    // direct booking made for a saved client might be addressed to that
+    // client, so it is left out there too.
+    pointsEarned:
+      decision.route === "associate" || (decision.route === "direct" && !shipment.clientId)
+        ? shipment.pointsEarned
+        : null,
   };
 
   return {

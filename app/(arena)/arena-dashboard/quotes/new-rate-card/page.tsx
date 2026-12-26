@@ -45,7 +45,7 @@ export default async function BuildRateCardPage() {
   if (!isArenaAdmin) redirect("/arena-dashboard/quotes");
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <Link
         href="/arena-dashboard/quotes?tab=rate-cards"
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -55,7 +55,7 @@ export default async function BuildRateCardPage() {
       </Link>
 
       <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">Build a rate card</h1>
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Build a rate card</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           A formatted Excel workbook from the stored rate matrix: a cover, a
           rate grid per carrier or a single best-rate grid, and the full terms
@@ -82,7 +82,7 @@ async function BuilderSection() {
 
   if (!run) {
     return (
-      <div className="mx-auto max-w-3xl py-8 text-center">
+      <div className="mx-auto max-w-3xl py-8 text-center v2:lg:px-8">
         <h2 className="text-2xl font-bold tracking-tight">
           No rates to quote from yet
         </h2>

@@ -18,6 +18,7 @@ import {
   type CollectionSortField,
   type TxnSortField,
 } from "./adminConfig";
+import { collectionDue } from "./collections";
 
 /**
  * ARENA MONEY READS, part two: the transaction ledger and the collections queue.
@@ -265,7 +266,10 @@ export type CollectionRow = {
   clientName: string | null;
   shipmentStatus: ShipmentStatus;
   collectionStatus: PaymentCollectionStatus;
-  /** What the booking was worth. Null on legacy rows that never got a total. */
+  /**
+   * What the booking should collect: the total, net of any reward points
+   * (collectionDue). Null on legacy rows that never got a total.
+   */
   quotedTotal: number | null;
   collected: number;
   owed: number;
@@ -308,6 +312,7 @@ export const COLLECTION_SELECT = {
   paymentCollectionStatus: true,
   paymentCollectedAmount: true,
   quotedTotal: true,
+  netPayable: true,
   currency: true,
   bookedAt: true,
   createdAt: true,
@@ -342,7 +347,7 @@ type CollectionSource = Prisma.ShipmentGetPayload<{ select: typeof COLLECTION_SE
  * admin-only wallets screen, so both surfaces have to agree on what is owed.
  */
 export function toCollectionRow(s: CollectionSource, now = Date.now()): CollectionRow {
-  const quotedTotal = s.quotedTotal == null ? null : toNumber(s.quotedTotal);
+  const quotedTotal = collectionDue(s);
   const collected = toNumber(s.paymentCollectedAmount);
   const reference = s.bookedAt ?? s.createdAt;
 

@@ -58,7 +58,7 @@ export function HelpSearch({
           onFocus={() => setArmed(true)}
           placeholder="Search the guides, e.g. customs hold, print label, top up"
           aria-label="Search the guides"
-          className="h-11 bg-background pl-9 pr-10 text-base sm:text-sm"
+          className="h-11 bg-background pl-9 pr-10 text-base sm:text-sm v2:rounded-xl v2:bg-card v2:shadow-raised v2:sm:text-body"
         />
         {searching && (
           <Button
@@ -94,7 +94,7 @@ export function HelpSearch({
           <p className="text-xs text-muted-foreground">
             {results.length} {results.length === 1 ? "guide" : "guides"}
           </p>
-          <ul className="divide-y rounded-lg border bg-background">
+          <ul className="divide-y rounded-lg border bg-background v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
             {results.map((r) => (
               <li key={r.doc.slug}>
                 <Link
@@ -124,7 +124,7 @@ function ResultsSkeleton() {
   return (
     <div className="space-y-2">
       <Skeleton className="h-3 w-16" />
-      <ul className="divide-y rounded-lg border bg-background">
+      <ul className="divide-y rounded-lg border bg-background v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         {Array.from({ length: 4 }).map((_, i) => (
           <li key={i} className="flex gap-3 p-4">
             <Skeleton className="mt-0.5 size-4 shrink-0" />

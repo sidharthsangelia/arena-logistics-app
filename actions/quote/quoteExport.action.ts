@@ -60,8 +60,8 @@ export async function exportQuotesAction() {
     "Markup %":       Number(q.markupPercent),
     "Quoted Total":   Number(q.quotedTotal),
     "TAT (days)":     q.tatDays ?? "TBA",
-    "Valid Until":    q.validUntil.toLocaleDateString("en-IN"),
-    "Created":        q.createdAt.toLocaleDateString("en-IN"),
+    "Valid Until":    q.validUntil.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }),
+    "Created":        q.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }),
   }));
 
   const workbook  = XLSX.utils.book_new();

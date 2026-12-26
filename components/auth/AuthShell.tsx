@@ -10,10 +10,9 @@
  * to both direct shippers and business associates.
  */
 
-import Image from "next/image";
+import { BrandLockup } from "@/components/brand/BrandLockup";
 import {
   Calculator,
-  Check,
   MapPinned,
   Plane,
   Users,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { ShipmentPreview } from "@/components/auth/ShipmentPreview";
 
 const LEGAL_NAME = "Arena Cargo and Logistics India Private Limited";
 
@@ -55,16 +55,18 @@ const PARTNERS: Feature = {
 
 const STORIES = {
   "sign-in": {
+    headlineV2: "Every shipment, from quote to doorstep.",
     headline: "Everything you ship, in one place.",
     body: "Compare prices, book international and domestic shipments, and follow each one to delivery.",
     features: [BOOK, RATES, TRACK, BILLING],
   },
   "sign-up": {
+    headlineV2: "Open your shipping account.",
     headline: "Open your shipping account.",
     body: "Create your login and name your workspace. You can check prices straight away.",
     features: [BOOK, RATES, TRACK, PARTNERS],
   },
-} satisfies Record<string, { headline: string; body: string; features: Feature[] }>;
+} satisfies Record<string, { headline: string; headlineV2: string; body: string; features: Feature[] }>;
 
 /** The order the getting-started guide teaches, with this screen as step 1. */
 const SETUP_STEPS = [
@@ -75,25 +77,6 @@ const SETUP_STEPS = [
 ];
 
 export type AuthStory = keyof typeof STORIES | "onboarding";
-
-function BrandLockup({ className }: { className?: string }) {
-  return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <Image
-        src="/arena_mark.png"
-        alt=""
-        width={40}
-        height={40}
-        priority
-        className="size-10 shrink-0 object-contain"
-      />
-      <div className="leading-tight">
-        <p className="text-sm font-semibold tracking-tight text-foreground">Arena Cargo</p>
-        <p className="text-xs text-muted-foreground">and Logistics</p>
-      </div>
-    </div>
-  );
-}
 
 function FeatureList({ features }: { features: Feature[] }) {
   return (
@@ -124,7 +107,7 @@ function SetupSteps() {
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-full border text-sm font-medium tabular-nums",
                 current
-                  ? "border-foreground bg-foreground text-background"
+                  ? "border-foreground bg-foreground text-background v2:border-primary v2:bg-primary v2:text-primary-foreground"
                   : "bg-background text-muted-foreground",
               )}
             >
@@ -149,6 +132,39 @@ function SetupSteps() {
   );
 }
 
+// ─── New look panel (docs/uiUxReview.md 7.8) ──────────────────────────────────
+
+function StoryPanelV2({ story }: { story: AuthStory }) {
+  const isSetup = story === "onboarding";
+  return (
+    <aside className="relative hidden flex-col justify-between border-r border-border bg-primary-soft/50 p-10 v2:lg:flex xl:p-14">
+      <BrandLockup />
+
+      <div className="py-12">
+        <h1 className="max-w-md text-display text-balance text-foreground">
+          {isSetup ? "Almost there." : STORIES[story].headlineV2}
+        </h1>
+        <p className="mt-3 max-w-md text-body text-pretty text-muted-foreground">
+          {isSetup
+            ? "Name your workspace and you are in. The rest can wait until you are ready to book."
+            : STORIES[story].body}
+        </p>
+        <div className="mt-10">
+          {isSetup ? (
+            <SetupSteps />
+          ) : (
+            // On the same left edge as the headline and inside the panel, so it
+            // reads as part of the layout, not a card hanging off the side.
+            <ShipmentPreview />
+          )}
+        </div>
+      </div>
+
+      <p className="text-meta text-muted-foreground">{LEGAL_NAME}</p>
+    </aside>
+  );
+}
+
 export function AuthShell({
   story,
   children,
@@ -166,7 +182,8 @@ export function AuthShell({
 
   return (
     <div className="grid min-h-svh bg-background lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between border-r bg-muted/40 p-10 lg:flex xl:p-14">
+      <StoryPanelV2 story={story} />
+      <aside className="hidden flex-col justify-between border-r bg-muted/40 p-10 lg:flex xl:p-14 v2:lg:hidden">
         <BrandLockup />
 
         <div className="max-w-md py-12">

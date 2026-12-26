@@ -29,14 +29,14 @@ const airports = await prisma.airport.findMany({
 
 export default function DomesticRatesPage() {
   return (
-    <main className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-canvas">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 v2:lg:px-8">
         {/* Page header — server-rendered, no JS required */}
         <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
             Domestic Rate Calculator
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-muted-foreground">
             Get the best domestic air cargo rates across carriers, calculated
             directly from your rate cards.
           </p>

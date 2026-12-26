@@ -33,7 +33,7 @@ import { NonRetriableError } from "inngest";
 
 import { FirstMileStatus, ShipmentStatus } from "@/generated/prisma";
 import { prisma } from "@/utils/db";
-import { BookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
+import { isBookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
 import type { CanonicalBookingRequest } from "@/lib/booking-adapters/core/types";
 import { resolveBookingAdapter } from "@/lib/booking-adapters/vendors/domestic.booking.index";
 import { resolveExactCourierId } from "@/lib/booking/domesticCourierResolve";
@@ -128,7 +128,7 @@ function requireAdapter(vendorId: string) {
 }
 
 function rethrowAsInngestError(err: unknown): never {
-  if (err instanceof BookingAdapterError && !err.retriable) {
+  if (isBookingAdapterError(err) && !err.retriable) {
     throw new NonRetriableError(err.message);
   }
   throw err;

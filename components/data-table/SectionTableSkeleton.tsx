@@ -58,7 +58,7 @@ export function SectionTableSkeleton({
   return (
     <div
       className={cn(
-        "overflow-x-auto rounded-lg border",
+        "overflow-x-auto rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border",
         wrapperClassName,
       )}
     >

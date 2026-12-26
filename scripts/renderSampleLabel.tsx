@@ -38,7 +38,7 @@ async function render(
   const buffer = await renderToBuffer(
     <AwbLabelDocument data={data} paperSize={paperSize} />,
   );
-  const path = `${name}.pdf`;
+  const path = `docs/samples/${name}.pdf`;
   writeFileSync(path, buffer);
 
   // The page count is the check worth automating; everything else needs eyes.

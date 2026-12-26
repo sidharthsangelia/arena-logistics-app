@@ -85,7 +85,7 @@ export default async function ArenaDocumentVaultPage({
   // Next.js docs are explicit is an optimistic check rather than authorisation.
   // Costs no round trip — Clerk has already resolved the session for the request.
   const { isArenaMember } = await getArenaAuth();
-  if (!isArenaMember) redirect("/dashboard");
+  if (!isArenaMember) redirect("/");
 
   const params = parseVaultParams(await searchParams);
 

@@ -1,7 +1,7 @@
 /**
  * lib/speedopost/types.ts
  * -----------------------------------------------------------------------------
- * SpeedoPost's wire shapes, typed from vendor-api-docs/speedopost.json.
+ * SpeedoPost's wire shapes, typed from docs/vendor-api-docs/speedopost.json.
  *
  * Every endpoint in that document is typed here, whether or not we call it.
  * Writing them down is what turns the doc's prose into something the compiler

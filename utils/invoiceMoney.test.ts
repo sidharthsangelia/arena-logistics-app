@@ -467,3 +467,88 @@ describe("amountInWords", () => {
     assert.equal(amountInWords(0), "Zero Rupees only");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Discounts (reward points, rewardsSystem.md section 11)
+// ---------------------------------------------------------------------------
+
+describe("discounts", () => {
+  it("prints the discount as a negative line and totals to the net", () => {
+    const money = build({
+      totalCharged: 9800,
+      charges: [{ name: "FREIGHT", amount: 10000 }],
+      discounts: [{ description: "Discount (reward points)", amount: 200 }],
+      mode: ShipmentMode.DOMESTIC,
+    });
+
+    assert.equal(money.total, 9800);
+    assert.equal(money.discountTotal, 200);
+    const discount = money.lineItems.find((l) => l.kind === "DISCOUNT");
+    assert.ok(discount);
+    assert.equal(discount.lineTotal, -200);
+    assert.ok(discount.taxableValue < 0);
+
+    const charge = money.lineItems.find((l) => l.kind !== "DISCOUNT");
+    assert.equal(charge?.lineTotal, 10000);
+
+    // GST is charged on the net, not the gross.
+    const expectedTaxable = Math.round((980000 * 100) / 118) / 100;
+    assert.equal(money.taxableValue, expectedTaxable);
+    assert.deepEqual(verifyInvoiceMoney(money, 9800), { ok: true });
+  });
+
+  it("holds every invariant over generated discounted shipments", () => {
+    const random = makeRandom(424242);
+    for (let run = 0; run < 3000; run++) {
+      const gross = Math.round((100 + random() * 200000) * 100) / 100;
+      const points = Math.floor(random() * gross * 0.2);
+      if (points <= 0) continue;
+      const net = Math.round((gross - points) * 100) / 100;
+      const intraState = random() < 0.5;
+      const money = build({
+        totalCharged: net,
+        charges: [
+          { name: "FREIGHT", amount: Math.round(random() * 1000000) / 100 },
+          { name: "Fuel surcharge", amount: Math.round(random() * 100000) / 100 },
+        ],
+        firstMileCharge: random() < 0.3 ? Math.round(random() * 50000) / 100 : 0,
+        discounts: [{ description: "Discount (reward points)", amount: points }],
+        mode: random() < 0.5 ? ShipmentMode.DOMESTIC : ShipmentMode.INTERNATIONAL,
+        placeOfSupplyCode: intraState ? SELLER_STATE : "29",
+      });
+
+      const seed = `run ${run}`;
+      assert.equal(toPaise(money.total), toPaise(net), seed);
+      assert.equal(paiseSum(money.lineItems.map((l) => l.taxableValue)), toPaise(money.taxableValue), seed);
+      assert.equal(paiseSum(money.lineItems.map((l) => l.lineTotal)), toPaise(money.total), seed);
+      assert.equal(toPaise(money.taxableValue) + toPaise(money.totalTax), toPaise(money.total), seed);
+      assert.deepEqual(verifyInvoiceMoney(money, net), { ok: true }, seed);
+    }
+  });
+
+  it("prints a coupon and points as two lines, coupon first, and totals to the net", () => {
+    const money = build({
+      totalCharged: 9500,
+      charges: [{ name: "FREIGHT", amount: 10000 }],
+      discounts: [
+        { description: "Discount (coupon DIWALI10)", amount: 300 },
+        { description: "Discount (reward points)", amount: 200 },
+      ],
+      mode: ShipmentMode.INTERNATIONAL,
+    });
+    const lines = money.lineItems.filter((l) => l.kind === "DISCOUNT");
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0].lineTotal, -300);
+    assert.equal(lines[1].lineTotal, -200);
+    assert.equal(money.discountTotal, 500);
+    assert.equal(money.total, 9500);
+    assert.deepEqual(verifyInvoiceMoney(money, 9500), { ok: true });
+  });
+
+  it("is unchanged when there is no discount", () => {
+    const a = build({ totalCharged: 5000, charges: [{ name: "FREIGHT", amount: 5000 }] });
+    const b = build({ totalCharged: 5000, charges: [{ name: "FREIGHT", amount: 5000 }], discounts: [] });
+    assert.deepEqual(a, b);
+    assert.equal(a.discountTotal, 0);
+  });
+});

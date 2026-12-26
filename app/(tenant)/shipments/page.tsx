@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
+import { ShipmentViewTabs } from "@/components/shipments/ShipmentViewTabs";
+import { uiV2Enabled } from "@/lib/ui/themeFlag";
 import { ShipmentStatus } from "@/generated/prisma";
 import {
   DEFAULT_PAGE_SIZE,
@@ -15,8 +17,10 @@ import { ShipmentsTable } from "@/components/shipments/ShipmentsTable";
 import {
   ShipmentStatCards as ShipmentStatCardsView,
   ShipmentStatCardsSkeleton,
+  ShipmentsLayoutV2,
   ShipmentsPageHeader,
   ShipmentsTableFallback,
+  ShipmentViewTabsSkeleton,
   TotalBadgeSkeleton,
 } from "./skeletons";
 
@@ -101,6 +105,14 @@ async function ShipmentStatCards({
   return <ShipmentStatCardsView counts={statusCounts} />;
 }
 
+async function ViewTabs({
+  statusCountsPromise,
+}: {
+  statusCountsPromise: StatusCountsPromise;
+}) {
+  return <ShipmentViewTabs counts={await statusCountsPromise} />;
+}
+
 async function ShipmentsTableSection({
   params,
   statusCountsPromise,
@@ -147,6 +159,23 @@ export default async function ClientAllShipmentsPage({
   // Kicked off once — every section below shares this promise, so it's still
   // a single DB round trip (cached ~8s) no matter how many sections read it.
   const statusCountsPromise = getShipmentStatusCounts(true);
+
+  if (uiV2Enabled()) {
+    return (
+      <ShipmentsLayoutV2
+        tabs={
+          <Suspense fallback={<ShipmentViewTabsSkeleton />}>
+            <ViewTabs statusCountsPromise={statusCountsPromise} />
+          </Suspense>
+        }
+        table={
+          <Suspense fallback={<ShipmentsTableFallback />}>
+            <ShipmentsTableSection params={params} statusCountsPromise={statusCountsPromise} />
+          </Suspense>
+        }
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-screen-2xl px-6 py-8 space-y-6">

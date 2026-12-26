@@ -35,12 +35,12 @@ export type StatTileShape = {
 /** One placeholder tile, shaped to StatCard so the two are interchangeable. */
 export function StatCardSkeleton({ label, icon: Icon, sub, hasSub }: StatTileShape) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+    <Card data-slot="stat-card" className="v2:gap-1">
+      <CardHeader className="flex flex-row items-center justify-between pb-2 v2:pb-0">
+        <CardTitle className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground v2:text-label">
           {label}
         </CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+        <Icon className="h-4 w-4 text-muted-foreground v2:hidden" />
       </CardHeader>
       <CardContent>
         {/* h-8 is the line box of the text-2xl figure it replaces. */}
@@ -58,7 +58,7 @@ export function StatCardSkeleton({ label, icon: Icon, sub, hasSub }: StatTileSha
 /** The four-up counter row, in the same grid the pages lay it out in. */
 export function ShipmentStatsSkeleton({ tiles }: { tiles: StatTileShape[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="stat-strip grid grid-cols-2 gap-3 sm:grid-cols-4">
       {tiles.map((tile) => (
         <StatCardSkeleton key={tile.label} {...tile} />
       ))}

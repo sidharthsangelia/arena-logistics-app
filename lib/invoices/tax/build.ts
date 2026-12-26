@@ -57,6 +57,11 @@ export const INVOICE_SHIPMENT_SELECT = {
   currency: true,
   quotedTotal: true,
   firstMileCharge: true,
+  netPayable: true,
+  pointsRedeemed: true,
+  pointsEarned: true,
+  couponDiscount: true,
+  coupon: { select: { code: true } },
   firstMileHubLabel: true,
   pickupIncluded: true,
   chargesSnapshot: true,
@@ -175,6 +180,8 @@ export interface BuiltInvoice {
     taxRatePercent: Prisma.Decimal;
     currency: string;
     taxNote: string | null;
+    pointsDiscountAmount: Prisma.Decimal;
+    discountAmount: Prisma.Decimal;
     placeOfSupplyCode: string;
     placeOfSupplyName: string;
     sellerSnapshot: Prisma.InputJsonValue;
@@ -274,13 +281,31 @@ export function buildInvoiceForShipment(
 
   // ── The authoritative total ─────────────────────────────────────────────
   // Exactly what left the wallet: createShipment.action.ts debits
-  // servicePrice + firstMileCharge. Reproduced here rather than read from a
-  // single stored column because no single column holds it.
+  // servicePrice + firstMileCharge, minus any coupon and reward points. With a
+  // discount the booking stored that figure as netPayable; without, no single
+  // column holds it and it is reproduced from the two parts.
   const servicePrice = toNumber(shipment.quotedTotal);
   const firstMileCharge = shipment.pickupIncluded
     ? toNumber(shipment.firstMileCharge)
     : 0;
-  const totalCharged = servicePrice + firstMileCharge;
+  const pointsDiscount = Math.max(0, shipment.pointsRedeemed ?? 0);
+  const couponDiscount = Math.max(0, shipment.couponDiscount !== null ? toNumber(shipment.couponDiscount) : 0);
+  const totalCharged =
+    shipment.netPayable !== null
+      ? toNumber(shipment.netPayable)
+      : servicePrice + firstMileCharge;
+
+  // The net and its parts must agree, or the discount line would not explain
+  // the gap between the charges and the total.
+  if (
+    pointsDiscount + couponDiscount > 0 &&
+    Math.abs(servicePrice + firstMileCharge - couponDiscount - pointsDiscount - totalCharged) > 0.01
+  ) {
+    throw new InvoiceBuildError(
+      `Shipment ${shipment.shipmentNumber}: netPayable ${totalCharged} does not equal ` +
+        `quotedTotal ${servicePrice} + firstMile ${firstMileCharge} - coupon ${couponDiscount} - points ${pointsDiscount}.`,
+    );
+  }
 
   if (!(totalCharged > 0)) {
     throw new InvoiceBuildError(
@@ -311,6 +336,18 @@ export function buildInvoiceForShipment(
       charges: readCharges(shipment.chargesSnapshot),
       firstMileCharge,
       firstMileLabel: shipment.firstMileHubLabel,
+      // Coupon first, then points: the order they came off (section 10.1).
+      discounts: [
+        ...(couponDiscount > 0
+          ? [
+              {
+                description: shipment.coupon?.code ? `Discount (coupon ${shipment.coupon.code})` : "Discount (offer)",
+                amount: couponDiscount,
+              },
+            ]
+          : []),
+        ...(pointsDiscount > 0 ? [{ description: "Discount (reward points)", amount: pointsDiscount }] : []),
+      ],
       mode: shipment.mode,
       sellerStateCode: issuer.stateCode,
       placeOfSupplyCode: placeOfSupply.code,
@@ -435,6 +472,7 @@ export function buildInvoiceForShipment(
     consignor,
     bookedOnBehalfOfClient,
     codAmount: shipment.codAmount ? toNumber(shipment.codAmount) : null,
+    pointsEarned: shipment.pointsEarned && shipment.pointsEarned > 0 ? shipment.pointsEarned : null,
   };
 
   // ── Payment ─────────────────────────────────────────────────────────────
@@ -466,6 +504,9 @@ export function buildInvoiceForShipment(
       // to be dealt with rather than silently mislabelled.
       currency: "INR",
       taxNote: money.taxNote ?? null,
+      // money.discountTotal is the sum of both lines; each column keeps its own.
+      pointsDiscountAmount: new Prisma.Decimal(pointsDiscount.toFixed(2)),
+      discountAmount: new Prisma.Decimal(couponDiscount.toFixed(2)),
       placeOfSupplyCode: placeOfSupply.code,
       placeOfSupplyName: placeOfSupply.name,
       sellerSnapshot: seller as unknown as Prisma.InputJsonValue,

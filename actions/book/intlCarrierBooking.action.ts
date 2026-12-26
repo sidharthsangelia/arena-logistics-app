@@ -28,7 +28,7 @@ import * as Sentry from "@sentry/nextjs";
 import { IntlBookingStatus, ShipmentMode } from "@/generated/prisma";
 import { prisma } from "@/utils/db";
 import { ArenaForbiddenError, requireArenaMember } from "@/utils/arena-auth";
-import { BookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
+import { isBookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
 import { resolveIntlBookingAdapter } from "@/lib/booking-adapters/vendors/international.booking.index";
 import { resolveIntlVendorId } from "@/lib/booking/internationalCarrier";
 import { inngest, intlCarrierRetryRequested } from "@/lib/inngest/client";
@@ -55,6 +55,7 @@ export async function retryIntlCarrierBooking(input: {
         shipmentNumber: true,
         mode: true,
         intlAwbNumber: true,
+        intlBookingOrderId: true,
       },
     });
 
@@ -74,6 +75,21 @@ export async function retryIntlCarrierBooking(input: {
       };
     }
 
+    // Back to PENDING so the page stops reading as failed while the re-drive is
+    // in flight. Written BEFORE the event is sent, so the job never starts
+    // while the unanswered-push marker below is still set.
+    await prisma.shipment.update({
+      where: { id: shipment.id },
+      data: {
+        intlBookingStatus: IntlBookingStatus.PENDING,
+        intlBookingError: null,
+        // A push that never answered leaves intlBookedAt set with no order id,
+        // and the job then refuses to send again. Pressing Book with carrier
+        // is ops saying they checked the vendor panel.
+        ...(shipment.intlBookingOrderId ? {} : { intlBookedAt: null }),
+      },
+    });
+
     await inngest.send(
       intlCarrierRetryRequested.create({
         shipmentId: shipment.id,
@@ -82,17 +98,6 @@ export async function retryIntlCarrierBooking(input: {
         requestedByUserId: userId,
       }),
     );
-
-    // Back to PENDING so the page stops reading as failed while the re-drive is
-    // in flight. The job sets it again on its own, but not before ops have
-    // looked at the screen they just clicked on.
-    await prisma.shipment.update({
-      where: { id: shipment.id },
-      data: {
-        intlBookingStatus: IntlBookingStatus.PENDING,
-        intlBookingError: null,
-      },
-    });
 
     revalidatePath(`/arena-dashboard/bookings/${shipment.id}`);
 
@@ -212,7 +217,7 @@ export async function cancelIntlCarrierBooking(input: {
     return {
       success: false,
       message:
-        err instanceof BookingAdapterError
+        isBookingAdapterError(err)
           ? err.message
           : "Could not cancel the carrier booking. Please try again.",
     };

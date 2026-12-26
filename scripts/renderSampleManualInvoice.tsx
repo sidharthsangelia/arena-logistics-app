@@ -532,8 +532,8 @@ async function write(
   const buffer = await renderToBuffer(
     <ManualInvoiceDocument data={data} variant={variant} />,
   );
-  writeFileSync(path, buffer);
-  console.log(`${path}  ${(buffer.length / 1024).toFixed(0)} kB`);
+  writeFileSync(`docs/samples/${path}`, buffer);
+  console.log(`docs/samples/${path}  ${(buffer.length / 1024).toFixed(0)} kB`);
 }
 
 async function main() {

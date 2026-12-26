@@ -32,7 +32,7 @@
  * ── ON THE MAGIC NUMBERS ────────────────────────────────────────────────────
  * sKart encodes its enumerations as bare integers with no lookup endpoint. Every
  * one is named here rather than inlined at a call site, with the meaning taken
- * from vendor-api-docs/dev-sKart-booking-api-document.pdf. A reader should never
+ * from docs/vendor-api-docs/dev-sKart-booking-api-document.pdf. A reader should never
  * have to work out what `export_type: "3"` means from context.
  */
 

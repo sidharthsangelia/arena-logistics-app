@@ -61,7 +61,7 @@ import type {
  * the cross-segment de-duplication) still handles both and is still tested for
  * both, so this list is the only thing that has to change.
  */
-export const SPEEDOPOST_SEGMENTS: SpeedoPostOrderType[] = ["B2B"];
+export const SPEEDOPOST_SEGMENTS = ["B2B"] as const satisfies readonly SpeedoPostOrderType[];
 
 /**
  * Charge fields in the extended breakdown, in the order a reader expects them,

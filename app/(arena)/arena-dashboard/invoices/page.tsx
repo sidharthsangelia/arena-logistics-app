@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookUser } from "lucide-react";
+import { BookUser, FileSpreadsheet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getArenaAuth } from "@/utils/arena-auth";
@@ -41,10 +41,10 @@ export default async function ArenaInvoicesPage() {
   if (!isArenaAdmin) redirect("/arena-dashboard");
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Invoices</h1>
+          <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Invoices</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Every bill Arena has raised: booking invoices, invoices raised by
             hand, and bills uploaded from outside. Track what is owed and mark it
@@ -55,12 +55,21 @@ export default async function ArenaInvoicesPage() {
         {/* The people the invoices are raised to. A separate screen because the
             question "who is this customer and is their GSTIN right" is not
             answerable from a list of documents. */}
-        <Button asChild variant="outline">
-          <Link href="/arena-dashboard/invoices/customers">
-            <BookUser className="mr-2 h-4 w-4" />
-            Customers
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {/* A vendor's monthly sheet, issued as one invoice per shipment. */}
+          <Button asChild variant="outline">
+            <Link href="/arena-dashboard/invoices/imports">
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              Bulk import
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/arena-dashboard/invoices/customers">
+              <BookUser className="mr-2 h-4 w-4" />
+              Customers
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* The one thing the table below cannot show, because there is no row to

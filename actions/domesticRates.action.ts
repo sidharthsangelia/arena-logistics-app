@@ -2,7 +2,8 @@
 
 import { activateRateVersion, submitRateJob, getActiveRateVersionId } from "@/lib/services/domesticRate.service";
 import { getAirportByCode } from "@/lib/data/airports";
-import { auth } from "@clerk/nextjs/server";
+import { requireArenaMember } from "@/utils/arena-auth";
+import { isUploadedFileUrl } from "@/lib/security/uploadUrl";
 
 
 
@@ -390,6 +391,9 @@ async function buildQuoteForVendor(
 export async function getDomesticRates(
   rawInput: unknown,
 ): Promise<DomesticRateActionResult> {
+  // Returns our unmarked vendor rates, so staff only.
+  await requireArenaMember();
+
   const parsed = domesticRateFormSchema.safeParse(rawInput);
 
   if (!parsed.success) {
@@ -485,8 +489,9 @@ export async function submitRateLoadAction(opts: {
   vendor?: RateVendor;
   effectiveFrom?: string;
 }): Promise<{ jobId: string; message: string }> {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
+  const { userId } = await requireArenaMember();
+
+  if (!isUploadedFileUrl(opts.fileUrl)) throw new Error("Upload the file again.");
 
   return submitRateJob({
     fileUrl: opts.fileUrl,
@@ -498,8 +503,7 @@ export async function submitRateLoadAction(opts: {
 }
 
 export async function activateRateVersionAction(versionId: string): Promise<void> {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
+  const { userId } = await requireArenaMember();
 
   await activateRateVersion({ versionId, activatedBy: userId });
 }

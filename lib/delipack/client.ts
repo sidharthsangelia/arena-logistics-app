@@ -372,13 +372,31 @@ export function updateWarehouse(
 // --- LRs -------------------------------------------------------------------------------
 
 /** The manifest's object fields as multipart parts, JSON-encoded where Delhivery expects it. */
-function manifestForm(fields: DelipackManifestFields): FormData {
+function manifestForm(fields: DelipackManifestFields, attachments: DelipackManifestAttachment[]): FormData {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined || value === null) continue;
     form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
   }
+  // Delipack, 2026-11-18: "doc_file: the invoice PDF or image, as a file part.
+  // For several files, repeat it as doc_file[]. doc_data: a list describing
+  // each file in the same order." The two are sent together or not at all.
+  if (attachments.length) {
+    const key = attachments.length === 1 ? "doc_file" : "doc_file[]";
+    for (const a of attachments) {
+      form.append(key, new Blob([new Uint8Array(a.bytes)], { type: a.mimeType }), a.fileName);
+    }
+    form.append("doc_data", JSON.stringify(attachments.map((a) => a.docData)));
+  }
   return form;
+}
+
+/** A file sent with the manifest, and the doc_data entry that describes it. */
+export interface DelipackManifestAttachment {
+  bytes: Uint8Array;
+  fileName: string;
+  mimeType: string;
+  docData: { doc_type: string; doc_meta: Record<string, unknown> };
 }
 
 /**
@@ -390,9 +408,10 @@ function manifestForm(fields: DelipackManifestFields): FormData {
 export async function createManifest(
   accountKey: string,
   fields: DelipackManifestFields,
+  attachments: DelipackManifestAttachment[] = [],
 ): Promise<DelipackEnvelope<unknown>> {
   const res = await send(accountOrThrow(accountKey), "POST", "/manifest", {
-    form: manifestForm(fields),
+    form: manifestForm(fields, attachments),
     timeoutMs: WRITE_TIMEOUT_MS,
   });
   const body = parseJson<DelipackEnvelope<unknown>>(res.text);

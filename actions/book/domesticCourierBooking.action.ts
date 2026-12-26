@@ -25,7 +25,7 @@ import { DomesticCourierStatus, ShipmentMode } from "@/generated/prisma";
 import { prisma } from "@/utils/db";
 import { requireArenaMember } from "@/utils/arena-auth";
 import { ArenaForbiddenError } from "@/utils/arena-auth";
-import { BookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
+import { isBookingAdapterError } from "@/lib/booking-adapters/core/base.booking.adapter";
 import { resolveBookingAdapter } from "@/lib/booking-adapters/vendors/domestic.booking.index";
 import { resolveBookingVendorId } from "@/lib/booking/domesticCourier";
 import type { DomesticCourierActionResult } from "@/lib/booking/domesticCourierBooking";
@@ -56,6 +56,7 @@ export async function retryDomesticCourierBooking(input: {
         shipmentNumber: true,
         mode: true,
         domesticAwbNumber: true,
+        domesticCourierOrderId: true,
       },
     });
 
@@ -75,6 +76,23 @@ export async function retryDomesticCourierBooking(input: {
       };
     }
 
+    // Back to PENDING so the page stops reading as failed while the re-drive is
+    // in flight. Written BEFORE the event is sent, so the job never starts
+    // while the unanswered-push marker below is still set.
+    await prisma.shipment.update({
+      where: { id: shipment.id },
+      data: {
+        domesticCourierStatus: DomesticCourierStatus.PENDING,
+        domesticCourierError: null,
+        // An earlier push that never answered leaves this set with no order id,
+        // and the job then refuses to send again for vendors it cannot ask.
+        // Pressing Retry is ops saying they checked the vendor panel.
+        ...(shipment.domesticCourierOrderId
+          ? {}
+          : { domesticCourierBookedAt: null }),
+      },
+    });
+
     await inngest.send(
       domesticCourierRetryRequested.create({
         shipmentId: shipment.id,
@@ -84,17 +102,6 @@ export async function retryDomesticCourierBooking(input: {
         allowAutoAssign: input.allowAutoAssign === true,
       }),
     );
-
-    // Back to PENDING so the page stops reading as failed while the re-drive is
-    // in flight. The job sets it again on its own, but not before ops have
-    // looked at the screen they just clicked on.
-    await prisma.shipment.update({
-      where: { id: shipment.id },
-      data: {
-        domesticCourierStatus: DomesticCourierStatus.PENDING,
-        domesticCourierError: null,
-      },
-    });
 
     revalidatePath(`/arena-dashboard/domestic-bookings/${shipment.id}`);
 
@@ -211,7 +218,7 @@ export async function cancelDomesticCourierBooking(input: {
     return {
       success: false,
       message:
-        err instanceof BookingAdapterError
+        isBookingAdapterError(err)
           ? err.message
           : "Could not cancel the courier order. Please try again.",
     };

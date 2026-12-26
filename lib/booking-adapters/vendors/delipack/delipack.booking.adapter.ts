@@ -52,11 +52,16 @@ import {
   createPickupRequest,
   createWarehouse,
   downloadUrl,
+  type DelipackManifestAttachment,
   labelUrls,
   manifestStatus,
 } from "@/lib/delipack/client";
 import { delipackAccountByKey, delipackConfigurationGap } from "@/lib/delipack/accounts";
-import { isDelipackAccountKey } from "@/lib/delipack/accountKeys";
+import {
+  delipackAccountLabel,
+  delipackAccountRequiresInvoiceCopy,
+  isDelipackAccountKey,
+} from "@/lib/delipack/accountKeys";
 import {
   DelipackBookingDataError,
   buildManifestFields,
@@ -92,6 +97,16 @@ const CARRIER_NAME = "Delhivery";
  */
 const MANIFEST_BUDGET_MS = 30_000;
 const JOB_PREFIX = "job:";
+/**
+ * Delipack, 2026-11-18: "After registering, wait a minute before the first
+ * booking from that location." Booking sooner is refused with
+ * "warehouse<...> has not been configured". A little over the minute.
+ */
+const PICKUP_POINT_SETTLE_SECONDS = 75;
+/** Reading the customer's stored invoice back, before the manifest goes out. */
+const INVOICE_FETCH_TIMEOUT_MS = 10_000;
+/** Delhivery's console caps an upload well above this; a bigger file is a mistake. */
+const INVOICE_MAX_BYTES = 10 * 1024 * 1024;
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -155,16 +170,22 @@ export class DelipackBookingAdapter extends BaseBookingAdapter {
       throw this.dataError(err);
     }
 
+    let registeredNow = false;
     try {
       const created = await createWarehouse(accountKey, body);
       console.info(`[delipack] warehouse create for ${request.displayReference}:`, JSON.stringify(created));
+      registeredNow = true;
     } catch (err) {
       // Same name ⇒ same address (the name is derived from it), so reuse it.
+      // Delipack: "already exists" means you can book from it.
       if (!(err instanceof DelipackApiError && err.vendorRefused && isAlreadyExistsMessage(err.message))) {
         throw this.toBookingError(err);
       }
     }
-    return { pickupPointId: joinAccountRef(accountKey, body.name) };
+    return {
+      pickupPointId: joinAccountRef(accountKey, body.name),
+      settleSeconds: registeredNow ? PICKUP_POINT_SETTLE_SECONDS : undefined,
+    };
   }
 
   // -- Order -----------------------------------------------------------------------
@@ -188,9 +209,13 @@ export class DelipackBookingAdapter extends BaseBookingAdapter {
       throw this.dataError(err);
     }
 
+    // Fetched before the manifest goes out, so a missing or unreadable file
+    // fails with nothing sent to Delhivery.
+    const attachments = await this.invoiceAttachments(request, accountKey);
+
     let envelope;
     try {
-      envelope = await createManifest(accountKey, fields);
+      envelope = await createManifest(accountKey, fields, attachments);
     } catch (err) {
       throw this.toCreateOrderError(err);
     }
@@ -203,7 +228,7 @@ export class DelipackBookingAdapter extends BaseBookingAdapter {
         `Delipack accepted the manifest for ${request.displayReference} but returned no job id we could read. ` +
           `The LR may exist: find it in the Delipack panel and record it by hand. Do not re-drive this booking. ` +
           `Response was: ${JSON.stringify(envelope).slice(0, 400)}`,
-        { retriable: false },
+        { retriable: false, outcomeUnknown: true },
       );
     }
 
@@ -347,6 +372,69 @@ export class DelipackBookingAdapter extends BaseBookingAdapter {
     }
   }
 
+  // -- Invoice copy ------------------------------------------------------------------
+
+  /**
+   * The goods invoice file, on accounts whose manifests Delhivery refuses
+   * without one (North B2BC). Empty on accounts that do not need it: an
+   * attachment nobody asked for is one more thing to be refused over.
+   */
+  private async invoiceAttachments(
+    request: CanonicalBookingRequest,
+    accountKey: string,
+  ): Promise<DelipackManifestAttachment[]> {
+    if (!delipackAccountRequiresInvoiceCopy(accountKey)) return [];
+
+    const doc = request.invoiceDocument;
+    const account = delipackAccountLabel(accountKey) ?? accountKey;
+    if (!doc) {
+      throw new BookingAdapterError(
+        VENDOR_ID,
+        `This shipment was priced on the ${account}, where Delhivery requires the goods invoice with every booking, ` +
+          `and no invoice or delivery challan is uploaded on it. Upload the invoice to the shipment's documents, then press Retry. Nothing was sent to Delipack.`,
+        { retriable: false },
+      );
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(doc.url, { cache: "no-store", signal: AbortSignal.timeout(INVOICE_FETCH_TIMEOUT_MS) });
+    } catch (err) {
+      // Our own storage being slow is worth another go; nothing went out yet.
+      throw new BookingAdapterError(
+        VENDOR_ID,
+        `Could not read the uploaded invoice (${doc.fileName}) to attach it: ${err instanceof Error ? err.message : String(err)}. Nothing was sent to Delipack.`,
+        { retriable: true, cause: err },
+      );
+    }
+    if (!res.ok) {
+      throw new BookingAdapterError(
+        VENDOR_ID,
+        `The uploaded invoice (${doc.fileName}) could not be downloaded (HTTP ${res.status}). Re-upload it, then press Retry. Nothing was sent to Delipack.`,
+        { retriable: res.status >= 500, status: res.status },
+      );
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!bytes.length || bytes.length > INVOICE_MAX_BYTES) {
+      throw new BookingAdapterError(
+        VENDOR_ID,
+        `The uploaded invoice (${doc.fileName}) is ${bytes.length ? "over 10 MB" : "empty"}. Upload a smaller PDF or image, then press Retry. Nothing was sent to Delipack.`,
+        { retriable: false },
+      );
+    }
+
+    return [
+      {
+        bytes,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType || res.headers.get("content-type") || "application/pdf",
+        // invoice_num matches the inv_num the manifest's invoices[] declares
+        // (bookingShape.ts), so Delhivery can pair the file with the entry.
+        docData: { doc_type: "INVOICE_COPY", doc_meta: { invoice_num: [request.displayReference] } },
+      },
+    ];
+  }
+
   // -- Errors ------------------------------------------------------------------------
 
   private dataError(err: unknown): BookingAdapterError {
@@ -371,6 +459,16 @@ export class DelipackBookingAdapter extends BaseBookingAdapter {
 
   /** For the manifest call only: never retry on a maybe. */
   private toCreateOrderError(err: unknown): BookingAdapterError {
+    // A pickup point registered moments ago that Delhivery has not finished
+    // setting up. A refusal, so nothing was created, and it clears on its own
+    // within a minute or two: worth Inngest's backoff, unlike other refusals.
+    if (err instanceof DelipackApiError && err.vendorRefused && /has not been configured/i.test(err.message)) {
+      return new BookingAdapterError(
+        VENDOR_ID,
+        `${err.message} (Delhivery is still setting up this pickup location; nothing was created. Retrying shortly.)`,
+        { retriable: true, status: err.status, cause: err },
+      );
+    }
     if (err instanceof DelipackApiError && err.vendorRefused && err.status != null && err.status < 500) {
       return new BookingAdapterError(
         VENDOR_ID,
@@ -384,7 +482,7 @@ export class DelipackBookingAdapter extends BaseBookingAdapter {
       `The Delipack manifest did not complete and did not say why: ${message}. ` +
         `Delhivery's API cannot be asked whether it landed, so this will NOT be retried automatically. ` +
         `Check the Delipack panel for an LR before re-driving this booking, or a second consignment will be created.`,
-      { retriable: false, cause: err },
+      { retriable: false, cause: err, outcomeUnknown: true },
     );
   }
 }

@@ -71,7 +71,7 @@ export default function BrandFilter() {
   if (groups.length < 2) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 v2:rounded-none v2:border-0 v2:bg-transparent v2:p-0">
       <span className="text-xs font-medium text-muted-foreground">
         Filter by carrier
       </span>

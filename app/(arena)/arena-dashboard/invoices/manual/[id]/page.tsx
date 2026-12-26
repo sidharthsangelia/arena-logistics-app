@@ -29,6 +29,7 @@ function formatDate(iso: string | null): string | null {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   }).format(new Date(iso));
 }
 
@@ -102,7 +103,7 @@ export default async function ManualInvoiceDetailPage({
   ];
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8">
+    <div className="mx-auto max-w-4xl px-6 py-8 v2:lg:px-8">
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
         <Link href="/arena-dashboard/invoices">
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -114,7 +115,7 @@ export default async function ManualInvoiceDetailPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight tabular-nums">
+            <h1 className="text-2xl font-bold tracking-tight tabular-nums v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
               {invoice.invoiceNumber}
             </h1>
             <Badge variant="outline" className={tone.className}>
@@ -207,7 +208,7 @@ export default async function ManualInvoiceDetailPage({
 
       {/* ── facts ────────────────────────────────────────────────────── */}
       <Separator className="my-7" />
-      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
         Details
       </h2>
       <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -223,7 +224,7 @@ export default async function ManualInvoiceDetailPage({
 
       {/* ── consignments ─────────────────────────────────────────────── */}
       <Separator className="my-7" />
-      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
         {invoice.consignments.length === 1 ? "Consignment" : "Consignments"}
       </h2>
 
@@ -354,7 +355,7 @@ export default async function ManualInvoiceDetailPage({
       {invoice.notes ? (
         <>
           <Separator className="my-7" />
-          <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+          <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
             Notes
           </h2>
           <p className="mt-3 text-sm">{invoice.notes}</p>
@@ -367,7 +368,7 @@ export default async function ManualInvoiceDetailPage({
       {invoice.revisions.length > 0 ? (
         <>
           <Separator className="my-7" />
-          <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+          <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
             Earlier versions
           </h2>
           <table className="mt-4 w-full text-sm">

@@ -297,7 +297,7 @@ export const SWEEP_DECLARED_VALUE = 50_000;
  * the two extra calls of headroom absorb a retry without tipping into a 429.
  *
  * ── THE OTHERS ARE ─────────────────────────────────────────────────────────
- * Nobody else documents a limit. Your own vendor-api-docs/shipglobal.md lists
+ * Nobody else documents a limit. Your own docs/vendor-api-docs/shipglobal.md lists
  * it as an open question to their tech team. Thirty a minute is a deliberately
  * unambitious guess at an undocumented ceiling, and the adaptive backoff below
  * means being wrong costs time rather than a blocked account. Raise these once

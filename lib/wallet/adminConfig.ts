@@ -229,3 +229,14 @@ export const COLLECTION_FILTERS = [
   "all",
 ] as const;
 export type CollectionFilter = (typeof COLLECTION_FILTERS)[number];
+
+/**
+ * Class names for the tab bar, shared by the live nav and the route's loading
+ * state so the two cannot drift. New look: plain underline tabs.
+ */
+export const WALLET_TABS_BAR =
+  "group/tabs relative flex w-full gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1 v2:rounded-none v2:border-0 v2:border-b v2:bg-transparent v2:p-0";
+export const WALLET_TAB =
+  "flex flex-1 shrink-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap v2:flex-none v2:rounded-none v2:border-b-2 v2:border-transparent";
+export const WALLET_TAB_ACTIVE =
+  "bg-background text-foreground shadow-sm v2:border-primary v2:bg-transparent v2:shadow-none v2:group-data-[indicator=on]/tabs:border-transparent";

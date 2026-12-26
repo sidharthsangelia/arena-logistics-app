@@ -80,8 +80,8 @@ export function OrgDocumentsSection({
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold">Identity documents</h3>
-          <span className="text-xs text-muted-foreground">
+          <h3 className="text-sm font-semibold v2:text-heading">Identity documents</h3>
+          <span className="text-xs text-muted-foreground v2:text-meta">
             Reused on every booking
           </span>
         </div>
@@ -103,13 +103,13 @@ export function OrgDocumentsSection({
       <Collapsible
         open={exportOpen}
         onOpenChange={setExportOpen}
-        className="rounded-lg border"
+        className="rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border"
       >
         <CollapsibleTrigger className="flex w-full items-center gap-3 px-4 py-3 text-left">
           <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Commercial &amp; export documents</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm font-medium v2:text-heading">Commercial &amp; export documents</p>
+            <p className="text-xs text-muted-foreground v2:text-meta">
               Only needed for CSB-V or commercial shipments. Add these if you
               export commercially.
             </p>
@@ -119,7 +119,7 @@ export function OrgDocumentsSection({
               <Skeleton className="h-3 w-16" />
             </span>
           ) : (
-            <span className="shrink-0 text-xs text-muted-foreground">
+            <span className="shrink-0 text-xs text-muted-foreground v2:text-meta tabular-nums">
               {exportOnFile} of {EXPORT_KYC_CONFIGS.length} added
             </span>
           )}
@@ -131,7 +131,7 @@ export function OrgDocumentsSection({
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="grid gap-3 border-t p-4 sm:grid-cols-2">
+          <div className="grid gap-3 border-t p-4 sm:grid-cols-2 v2:border-border">
             {EXPORT_KYC_CONFIGS.map((config) => (
               <DocCard
                 key={config.key}
@@ -166,24 +166,32 @@ function DocCard({
   pending?: boolean;
 }) {
   return (
-    <div className="space-y-3 rounded-lg border p-4">
+    <div className="space-y-3 rounded-lg border p-4 v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium">{config.label}</p>
+            <p className="text-sm font-medium v2:text-label">{config.label}</p>
             {showRequiredFor && (
-              <Badge variant="secondary" className="text-[10px] font-normal">
+              <Badge variant="secondary" className="text-[10px] font-normal v2:text-meta">
                 For {requiredForLabel(config)}
               </Badge>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">{config.hint}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground v2:text-meta">{config.hint}</p>
         </div>
         {pending && <Skeleton className="h-5 w-16 shrink-0 rounded-full" />}
         {existing && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-700">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-700 v2:bg-tone-success/10 v2:text-meta v2:text-tone-success-foreground">
             <CheckCircle2 className="h-3 w-3" />
             On file
+          </span>
+        )}
+        {/* New look: say plainly that an identity document is still missing.
+            Export ones are optional, so they get no flag. */}
+        {!pending && !existing && !showRequiredFor && (
+          <span className="hidden shrink-0 items-center gap-1.5 text-meta font-semibold text-tone-warning-foreground v2:flex">
+            <span aria-hidden className="size-1.5 rounded-full bg-tone-warning" />
+            Needed
           </span>
         )}
       </div>
@@ -195,7 +203,7 @@ function DocCard({
         onClear={onChanged}
       />
       {existing && (
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate text-xs text-muted-foreground v2:text-meta">
           Currently on file: {existing.fileName}
           {existing.docNumber && (
             <span className="font-mono"> · {existing.docNumber}</span>

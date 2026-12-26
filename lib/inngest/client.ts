@@ -37,6 +37,18 @@ export const shipmentBooked = eventType("shipment/booked", {
 });
 
 /**
+ * Ops moved a shipment to CANCELLED. A fact, like shipment/booked: the credit
+ * note job listens for it, waits a day, and reverses the tax invoice if the
+ * booking is still cancelled then.
+ */
+export const shipmentCancelled = eventType("shipment/cancelled", {
+  schema: z.object({
+    shipmentId: z.string(),
+    orgId: z.string(),
+  }),
+});
+
+/**
  * Re-drive invoice generation for a shipment whose job failed. Sent by an Arena
  * admin from the dashboard, never automatically: if the first run failed for a
  * reason that has not been fixed, retrying on a timer just fails on a schedule.
@@ -245,6 +257,21 @@ export const rateSweepFinaliseRequested = eventType(
     }),
   },
 );
+
+/**
+ * Make the PDFs for a range of invoices from a bulk import, so the range can
+ * be downloaded as one ZIP. Imported invoices are issued as data and rendered
+ * on demand; see lib/invoices/manual/pdf/ensure.ts.
+ */
+export const importPdfsRequested = eventType("invoice/import.pdfs.requested", {
+  schema: z.object({
+    batchId: z.string(),
+    /** Running numbers of the first and last invoice, both inclusive. */
+    from: z.number().int(),
+    to: z.number().int(),
+    requestedByUserId: z.string(),
+  }),
+});
 
 export const inngest = new Inngest({
   id: "arena-cargo-logistics",

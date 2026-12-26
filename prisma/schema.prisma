@@ -179,6 +179,16 @@ model Org {
 
   shipmentInvoices ShipmentInvoice[]
 
+  // Loyalty points. See rewardsSystem.md and lib/rewards.
+  rewardAccount        RewardAccount?
+  rewardTransactions   RewardTransaction[]
+  rewardIdentityClaims RewardIdentityClaim[]
+  couponAssignments    CouponAssignment[]
+  couponRedemptions    CouponRedemption[]
+  couponCodeAttempts   CouponCodeAttempt[]
+  loyaltyScores        LoyaltyScoreSnapshot[]
+  rewardTierPins       RewardTierPin[]
+
   @@index([slug])
   @@index([deletedAt])
 }
@@ -950,6 +960,11 @@ model WalletTransaction {
   createdByUserId String?
   createdByName   String?
 
+  // A MANUAL_CREDIT that is money the customer paid (NEFT, cheque), not a
+  // correction. Only these, and Razorpay top-ups, earn a top-up bonus
+  // (rewardsSystem.md 12.4).
+  customerPayment Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1224,6 +1239,33 @@ model Shipment {
   taxInvoices        ShipmentInvoice[]
 
   internalNotes String? // free-form ops notes, separate from customer-facing status
+
+  // ── rewards (rewardsSystem.md section 4) ──
+  // The freight this booking's points are worked out on: pre-tax, after markup,
+  // freight and door pickup only (no fuel, GST, surcharges or COD). Frozen at
+  // booking like markupPercentApplied, never recomputed. Null on bookings made
+  // before rewards existed or while the program is switched off.
+  rewardBaseAmount   Decimal?            @db.Decimal(14, 2)
+  // Points this booking earns. The ledger row (RewardTransaction type EARN) is
+  // the truth; this is a copy so shipment screens need no join.
+  pointsEarned       Int?
+  // Points spent on this booking (section 8), 1 point = 1 rupee off. The REDEEM
+  // ledger row and its allocations are the truth; this is a copy for display.
+  pointsRedeemed     Int?
+  // The coupon used on this booking (section 9) and what it took off, tax
+  // inclusive. The CouponRedemption row is the truth; these are copies for
+  // display and the invoice. A bonus points coupon sets couponId with a zero
+  // couponDiscount: it costs nothing at booking.
+  couponId           String?
+  coupon             Coupon?             @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponDiscount     Decimal?            @db.Decimal(14, 2)
+  couponRedemptions  CouponRedemption[]
+  // What the customer actually pays: service plus door pickup, minus coupon
+  // and points. Set only when something was taken off. The wallet was debited this, hub
+  // collections chase this, and the tax invoice totals to this. Null means no
+  // discount, and the old sum (quotedTotal plus firstMileCharge) still holds.
+  netPayable         Decimal?            @db.Decimal(14, 2)
+  rewardTransactions RewardTransaction[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1655,6 +1697,7 @@ enum NotificationKind {
   // ── Tenant side ──
   SHIPMENT_STATUS // their shipment moved
   ARENA_MESSAGE // ops wrote to them directly
+  REWARDS // points unlocked or used, bonuses, tier changes, expiring points, new offers
 }
 
 model Notification {
@@ -1849,20 +1892,26 @@ model ShipmentInvoice {
 
   // ── money (INR, 2dp — the currency a GST invoice is raised in) ──
   // total ALWAYS equals the amount debited from the wallet for this booking
-  // (service price + first-mile charge). Everything else is derived from it:
+  // (service price + first-mile charge, minus any coupon and reward points: Shipment.netPayable when set). Everything else is derived from it:
   // the prices customers see are tax-inclusive, so taxableValue is
   // back-computed and the line items are reconciled to sum to it exactly.
   // See lib/invoices/money.ts for the arithmetic and its invariants.
-  taxableValue   Decimal @db.Decimal(14, 2)
-  cgstAmount     Decimal @default(0) @db.Decimal(14, 2)
-  sgstAmount     Decimal @default(0) @db.Decimal(14, 2)
-  igstAmount     Decimal @default(0) @db.Decimal(14, 2)
-  totalTax       Decimal @default(0) @db.Decimal(14, 2)
-  total          Decimal @db.Decimal(14, 2)
-  taxRatePercent Decimal @default(0) @db.Decimal(5, 2)
-  currency       String  @default("INR")
+  taxableValue         Decimal @db.Decimal(14, 2)
+  cgstAmount           Decimal @default(0) @db.Decimal(14, 2)
+  sgstAmount           Decimal @default(0) @db.Decimal(14, 2)
+  igstAmount           Decimal @default(0) @db.Decimal(14, 2)
+  totalTax             Decimal @default(0) @db.Decimal(14, 2)
+  total                Decimal @db.Decimal(14, 2)
+  taxRatePercent       Decimal @default(0) @db.Decimal(5, 2)
+  currency             String  @default("INR")
   /// Printed when no tax is charged, e.g. an export exemption citation.
-  taxNote        String?
+  taxNote              String?
+  /// Reward points taken off, tax inclusive, printed as a discount line. total
+  /// is already net of it. Zero on invoices with no points used.
+  pointsDiscountAmount Decimal @default(0) @db.Decimal(14, 2)
+  /// Coupon taken off, tax inclusive, printed as its own discount line. total
+  /// is already net of it. Zero on invoices with no coupon.
+  discountAmount       Decimal @default(0) @db.Decimal(14, 2)
 
   // ── place of supply (2-digit GST state code + name, both printed) ──
   placeOfSupplyCode String
@@ -2337,6 +2386,17 @@ model ManualInvoice {
 
   consignments ManualInvoiceConsignment[]
 
+  // ── bulk import (null for invoices raised one at a time) ──
+  /// The import batch this invoice was issued from. Restrict: a batch that has
+  /// issued invoices is the record of how they were priced and cannot go.
+  importBatchId  String?
+  importBatch    InvoiceImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  /// The spreadsheet row it came from, so an admin can find it in the file.
+  importSheetRow Int?
+  /// The invoice number's running sequence, kept as a number so a batch can be
+  /// asked for "invoices 100 to 200" without parsing the printed number.
+  importSequence Int?
+
   @@index([status])
   @@index([billingPartyId])
   @@index([orgId, status])
@@ -2344,6 +2404,189 @@ model ManualInvoice {
   @@index([financialYear])
   @@index([deletedAt])
   @@index([createdAt])
+  @@index([importBatchId, importSequence])
+}
+
+// ---------------------------------------------------------------------------
+// BULK INVOICE IMPORT — many off-platform shipments billed from one spreadsheet
+// ---------------------------------------------------------------------------
+//
+// A vendor (Delipack today) sends a monthly sheet of shipments it moved for us.
+// Arena re-bills each shipment to its own customer under its own number, with a
+// markup. These tables hold the sheet between upload and issue, and remember
+// how each vendor's columns are read so the next file maps itself.
+//
+// The invoices themselves are ordinary ManualInvoice rows. Nothing about the
+// document, its money or its corrections is different once it is issued.
+
+/// How one vendor's spreadsheet is read: which column is what, what each charge
+/// prints as, and the markup used last time. Edited from the batch screen and
+/// remembered for the next file.
+model InvoiceImportProfile {
+  id String @id @default(cuid())
+
+  /// "Delipack". Internal only, never printed.
+  name String @unique
+
+  /// The column the shipment is identified by, such as "LRN". Must be unique
+  /// within a file and is what stops the same shipment being billed twice.
+  keyHeader String
+
+  /// ImportColumnConfig[]: one entry per header the vendor has ever sent.
+  /// See lib/invoices/import/config.ts.
+  columns Json
+
+  /// The markup rules the last batch from this vendor used, offered as the
+  /// starting point for the next one.
+  lastMarginRules Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  batches   InvoiceImportBatch[]
+  shipments InvoiceImportShipment[]
+}
+
+enum InvoiceImportStatus {
+  /// Uploaded and being reviewed. Nothing has been numbered.
+  DRAFT
+  /// Numbers are reserved and invoices are being written.
+  ISSUING
+  /// Every invoice in the batch exists.
+  ISSUED
+  /// Issuing stopped part way. Any reserved numbers stay with the batch and a
+  /// retry uses them, so the series never gets a gap.
+  FAILED
+  /// Thrown away before issue.
+  DISCARDED
+}
+
+enum InvoiceImportPdfStatus {
+  IDLE
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// One uploaded spreadsheet, from upload to issued invoices.
+model InvoiceImportBatch {
+  id String @id @default(cuid())
+
+  profileId String
+  profile   InvoiceImportProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  status InvoiceImportStatus @default(DRAFT)
+
+  fileName   String
+  /// sha256 of the uploaded bytes. Uploading the same file twice is caught
+  /// before anybody reviews it a second time.
+  fileHash   String
+  fileSize   Int
+  sheetName  String
+  /// Headers in file order, exactly as written.
+  headers    Json
+  rowCount   Int
+  /// What the reader skipped or repaired while reading the file, such as a
+  /// totals row. Shown on the review screen so nothing is dropped silently.
+  parseNotes Json?
+
+  /// What the admin set on the review screen. Shapes in
+  /// lib/invoices/import/config.ts.
+  assignments  Json?
+  excludedRows Json?
+  issueDate    DateTime?
+  paymentTerms String?
+
+  // ── reserved numbers ──
+  // Taken in one short transaction before any invoice is written, and kept on
+  // the batch until every invoice exists. A failed write keeps them here and a
+  // retry uses the same ones, which is what keeps the series gapless.
+  financialYear String?
+  firstSequence Int?
+  lastSequence  Int?
+
+  /// Frozen at issue: the column setup and the totals the admin confirmed.
+  issuedColumns Json?
+  issuedCount   Int       @default(0)
+  issuedTotal   Decimal   @default(0) @db.Decimal(14, 2)
+  costTotal     Decimal   @default(0) @db.Decimal(14, 2)
+  marginTotal   Decimal   @default(0) @db.Decimal(14, 2)
+  issuedAt      DateTime?
+  issuedByName  String?
+
+  /// The last failure, in words an admin can act on.
+  error    String?
+  failedAt DateTime?
+
+  // ── PDF preparation ──
+  // PDFs are made on demand, not at issue. Preparing a range for a ZIP runs in
+  // the background and reports progress here.
+  pdfStatus InvoiceImportPdfStatus @default(IDLE)
+  pdfFrom   Int?
+  pdfTo     Int?
+  pdfTotal  Int                    @default(0)
+  pdfDone   Int                    @default(0)
+  pdfFailed Int                    @default(0)
+  pdfError  String?
+  pdfRunAt  DateTime?
+
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  rows      InvoiceImportRow[]
+  invoices  ManualInvoice[]
+  shipments InvoiceImportShipment[]
+
+  @@index([status])
+  @@index([fileHash])
+  @@index([createdAt(sort: Desc)])
+}
+
+/// One spreadsheet row, as read. Kept raw so a change to the column setup
+/// re-reads the file without anybody uploading it again.
+model InvoiceImportRow {
+  id String @id @default(cuid())
+
+  batchId String
+  batch   InvoiceImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  /// The row number Excel shows, so "rows 2 to 50" means what the admin sees.
+  sheetRow Int
+  /// Header to cell value, cleaned of formulas and formatting.
+  raw      Json
+
+  @@unique([batchId, sheetRow])
+}
+
+/// Every shipment ever invoiced from an import, by the vendor's own key. The
+/// unique index is the guarantee that a shipment appearing in two monthly files
+/// is billed once.
+model InvoiceImportShipment {
+  id String @id @default(cuid())
+
+  profileId String
+  profile   InvoiceImportProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  shipmentKey String
+
+  batchId String
+  batch   InvoiceImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  invoiceId String @unique
+
+  /// What the vendor charged Arena and what Arena added, per printed charge.
+  /// Kept here rather than on the invoice's charge lines so a later correction
+  /// of the invoice cannot erase the record of how it was priced.
+  costTotal   Decimal @db.Decimal(14, 2)
+  marginTotal Decimal @db.Decimal(14, 2)
+  breakdown   Json
+
+  createdAt DateTime @default(now())
+
+  @@unique([profileId, shipmentKey])
+  @@index([batchId])
 }
 
 /// A version of an issued manual invoice that a later correction replaced.
@@ -3166,4 +3409,414 @@ model ApiRateCacheEntry {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// REWARDS (loyalty points). Spec: rewardsSystem.md. Engine: lib/rewards.
+//
+// One point is one rupee. Points belong to the org. The ledger is
+// RewardTransaction; RewardAccount holds cached balances that the nightly
+// reconciliation job checks against the ledger (and never auto-corrects).
+//
+// A "batch" is a positive row (an earn or a bonus). Its status says where it
+// is in life: PENDING until it vests, AVAILABLE once spendable, then EXPIRED,
+// CONSUMED or VOIDED. So the balances are always derivable from the rows:
+//   availablePoints = sum(remainingPoints) of AVAILABLE batches
+//   pendingPoints   = sum(points) of PENDING batches
+// EXPIRE rows are the customer-facing record of an expiry and carry no balance.
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum RewardTxnType {
+  EARN // a booking's points, PENDING until delivered (and paid, for pay at hub)
+  WELCOME_BONUS
+  MILESTONE_BONUS
+  ANNIVERSARY_BONUS
+  TOPUP_BONUS // phase 6
+  COUPON_BONUS // phase 3
+  REDEEM // phase 2
+  REDEEM_REFUND // phase 2
+  EXPIRE // the record of a batch running out; points = what expired
+  VOID // phase 2 onward; phase 1 voids by status on the batch itself
+  ADJUSTMENT_CREDIT // phase 5
+  ADJUSTMENT_DEBIT // phase 5
+}
+
+enum RewardTxnStatus {
+  PENDING
+  AVAILABLE
+  CONSUMED
+  EXPIRED
+  VOIDED
+}
+
+model RewardAccount {
+  id    String @id @default(cuid())
+  orgId String @unique
+  org   Org    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  // Cached balances. Moved in the same transaction as every ledger write.
+  availablePoints  Int @default(0)
+  pendingPoints    Int @default(0)
+  lifetimeEarned   Int @default(0) // every point that ever became AVAILABLE
+  lifetimeRedeemed Int @default(0)
+  lifetimeExpired  Int @default(0)
+
+  // Tiers (phase 4, section 5). Null until the first monthly score run, which
+  // reads as the lowest tier. currentTier is the earned tier; a pin
+  // (RewardTierPin) overrides it while it lasts. downgradeStrikes counts the
+  // monthly runs in a row the score has sat below currentTier's cut-off.
+  currentTier      String?
+  tierSince        DateTime?
+  downgradeStrikes Int       @default(0)
+  lastScore        Int?
+  lastScoredMonth  String? // "2027-01", IST
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions RewardTransaction[]
+}
+
+model RewardTransaction {
+  id        String        @id @default(cuid())
+  accountId String
+  account   RewardAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  // Denormalised from the account so the one-bonus-per-org guard below can be a
+  // plain unique constraint.
+  orgId     String
+  org       Org           @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  type   RewardTxnType
+  status RewardTxnStatus
+
+  points          Int // always positive; the type says which way it moves
+  remainingPoints Int @default(0) // unspent part of an AVAILABLE batch
+
+  shipmentId String?
+  shipment   Shipment? @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+
+  // An EARN row boosted by a bonus points coupon (section 9). The boost is
+  // inside the row's points; couponBonusPoints says how much of it came from
+  // the coupon, so the ledger can say so.
+  couponId          String?
+  coupon            Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponBonusPoints Int?
+
+  // An EARN row boosted by a campaign (section 12.5). Same idea as the coupon:
+  // the boost is inside points, campaignBonusPoints says how much.
+  campaignId          String?
+  campaign            RewardCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignBonusPoints Int?
+
+  // One-time bonus key: "WELCOME", "MILESTONE:25", "ANNIVERSARY:2027". Unique
+  // per org, which is what makes every bonus idempotent. Null on everything else.
+  bonusKey String?
+
+  // Snapshots, frozen when the row is written (section 6).
+  tierAtEarn           String?
+  earnRatePctApplied   Decimal? @db.Decimal(6, 3)
+  paymentFactorApplied Decimal? @db.Decimal(4, 3)
+  rewardBaseApplied    Decimal? @db.Decimal(14, 2)
+  configVersionUsed    String?
+
+  vestedAt   DateTime?
+  expiresAt  DateTime?
+  voidedAt   DateTime?
+  voidReason String?
+
+  // EXPIRE rows point at the batch that ran out.
+  sourceTxnId String?
+
+  createdByUserId String?
+  createdByName   String?
+  notes           String?
+
+  // REDEEM rows: the batches they spent. Batch rows: the redemptions that
+  // spent them.
+  allocationsMade  RewardRedemptionAllocation[] @relation("RedeemAllocations")
+  allocationsTaken RewardRedemptionAllocation[] @relation("BatchAllocations")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // One earn per booking (and later one redemption per booking). Postgres treats
+  // nulls as distinct, so bonus rows with no shipment are unaffected.
+  @@unique([shipmentId, type])
+  @@unique([orgId, bonusKey])
+  @@index([accountId, createdAt])
+  @@index([status, expiresAt])
+  @@index([type, status])
+  @@index([campaignId])
+}
+
+// Which batches a redemption spent, and how much of each (section 8.4). A
+// redemption takes the batches that expire soonest first. On cancel each row is
+// given back to its own batch, so a refund lands where the points came from.
+model RewardRedemptionAllocation {
+  id          String            @id @default(cuid())
+  redeemTxnId String
+  redeemTxn   RewardTransaction @relation("RedeemAllocations", fields: [redeemTxnId], references: [id], onDelete: Cascade)
+  batchTxnId  String
+  batchTxn    RewardTransaction @relation("BatchAllocations", fields: [batchTxnId], references: [id], onDelete: Cascade)
+  points      Int
+  // Set when the points went back to the batch.
+  refundedAt  DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@unique([redeemTxnId, batchTxnId])
+  @@index([batchTxnId])
+}
+
+// Stops one person or company from claiming a one-time bonus twice by opening
+// several orgs (section 13). identityHash is HMAC-SHA256 of a normalised PAN or
+// Aadhaar with REWARDS_IDENTITY_HMAC_SECRET; the raw number is never stored here.
+model RewardIdentityClaim {
+  id           String   @id @default(cuid())
+  claimKey     String // the bonusKey being claimed, e.g. "WELCOME"
+  identityHash String
+  orgId        String
+  org          Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@unique([claimKey, identityHash])
+  @@index([orgId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COUPONS (rewardsSystem.md section 9, phase 3)
+//
+// One coupon per booking. A PERCENT_OFF coupon takes rupees off what the
+// customer pays and prints as a discount line on the tax invoice. A
+// BONUS_POINTS coupon costs nothing at booking: it raises the points the
+// booking earns, which vest with it.
+//
+// Eligibility is typed columns, not a JSON blob, so a bad rule cannot be saved
+// and every check is a plain comparison (lib/rewards/coupons.ts).
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum CouponKind {
+  PUBLIC // a shared code anyone eligible can type
+  ASSIGNED // given to chosen orgs; shows as a one-tap chip, code optional
+  AUTO // no code; applied for eligible orgs, removable
+}
+
+enum CouponType {
+  PERCENT_OFF
+  BONUS_POINTS
+}
+
+enum CouponAudience {
+  ALL
+  STANDARD
+  BA
+}
+
+enum CouponRedemptionStatus {
+  APPLIED
+  RELEASED // the booking was cancelled; the use was given back
+}
+
+model Coupon {
+  id    String     @id @default(cuid())
+  // Uppercase A-Z 0-9, 4 to 20 characters. Required for PUBLIC, optional for
+  // ASSIGNED, null for AUTO. Unique when set (Postgres lets nulls repeat).
+  code  String?    @unique
+  // What the customer sees, e.g. "Diwali 10% off".
+  title String
+  kind  CouponKind
+  type  CouponType
+
+  // PERCENT_OFF
+  percentOff        Int? // 1 to 50
+  maxDiscountRupees Int? // the most it takes off one booking, tax inclusive
+  // BONUS_POINTS: a multiplier on the earn rate, a flat bonus, or both
+  bonusMultiplier   Decimal? @db.Decimal(4, 2) // 1.1 to 5
+  bonusFlatPoints   Int?
+
+  // Eligibility, all combined with AND. Null or empty means no limit.
+  audience         CouponAudience @default(ALL)
+  mode             ShipmentMode? // null = both
+  countries        String[] // ISO alpha-2, international only
+  minGrossTotal    Int?
+  newOrgsOnly      Boolean        @default(false) // no delivered booking yet
+  firstBookingOnly Boolean        @default(false) // no booking at all yet, cancelled ones aside
+  validFrom        DateTime?
+  validTo          DateTime?
+  maxRedemptions   Int? // across every org
+  maxPerOrg        Int?
+
+  // Live count of APPLIED redemptions. Moved with a conditional update in the
+  // booking transaction, which is what enforces maxRedemptions under races.
+  redemptionCount Int     @default(0)
+  isActive        Boolean @default(true)
+
+  createdByUserId String?
+  createdByName   String?
+  updatedByUserId String?
+  updatedByName   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  assignments        CouponAssignment[]
+  redemptions        CouponRedemption[]
+  shipments          Shipment[]
+  rewardTransactions RewardTransaction[]
+
+  @@index([kind, isActive])
+}
+
+model CouponAssignment {
+  id        String   @id @default(cuid())
+  couponId  String
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([couponId, orgId])
+  @@index([orgId])
+}
+
+model CouponRedemption {
+  id              String                 @id @default(cuid())
+  couponId        String
+  coupon          Coupon                 @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  orgId           String
+  org             Org                    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  shipmentId      String
+  shipment        Shipment               @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  // Rupees off, tax inclusive. 0 for a bonus points coupon.
+  discountAmount  Decimal                @default(0) @db.Decimal(14, 2)
+  // Bonus points the coupon added to the booking's earn. 0 for percent off.
+  bonusPoints     Int                    @default(0)
+  status          CouponRedemptionStatus @default(APPLIED)
+  releasedAt      DateTime?
+  createdByUserId String?
+  createdByName   String?
+  createdAt       DateTime               @default(now())
+
+  @@unique([couponId, shipmentId])
+  @@index([orgId, couponId, status])
+  @@index([couponId, createdAt])
+}
+
+// A typed code that did not work. Counted per org over the last hour to stop
+// anyone guessing codes (section 9.4). Rows older than a day are pruned by the
+// daily rewards job.
+model CouponCodeAttempt {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([orgId, createdAt])
+}
+
+// Append-only record of admin actions on the program: coupons now, config,
+// adjustments and tier pins in later phases.
+model RewardAudit {
+  id          String   @id @default(cuid())
+  action      String // e.g. "COUPON_CREATED", "COUPON_PAUSED"
+  entityType  String // "Coupon"
+  entityId    String
+  before      Json?
+  after       Json?
+  actorUserId String
+  actorName   String?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Rewards phase 4: loyalty score and tiers (rewardsSystem.md section 5)
+// ---------------------------------------------------------------------------
+
+/// One org's score for one month, with every factor used: the audit trail for
+/// "why am I Silver". Written by the monthly job, never edited.
+model LoyaltyScoreSnapshot {
+  id                String   @id @default(cuid())
+  orgId             String
+  org               Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  periodMonth       String // "2027-01", IST
+  score             Int
+  /// [{ key, value (0..1), weight, contribution }] plus the raw inputs and penalty.
+  factors           Json
+  /// The tier the score alone reaches, before the downgrade grace.
+  scoredTier        String
+  /// The tier the org holds after this run (grace and pins applied).
+  tier              String
+  previousTier      String?
+  /// UP, DOWN, HOLD (below, within grace), SAME, START, PINNED
+  action            String
+  configVersionUsed String
+  createdAt         DateTime @default(now())
+
+  @@unique([orgId, periodMonth])
+  @@index([periodMonth])
+}
+
+/// An admin holding an org in a tier, with a reason and an end date.
+model RewardTierPin {
+  id              String    @id @default(cuid())
+  orgId           String
+  org             Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  tier            String
+  reason          String
+  expiresAt       DateTime
+  createdByUserId String
+  createdByName   String?
+  removedAt       DateTime?
+  removedByUserId String?
+  removedByName   String?
+  createdAt       DateTime  @default(now())
+
+  @@index([orgId, removedAt, expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Rewards phase 5: versioned config and campaigns (sections 12.5, 17, 20)
+// ---------------------------------------------------------------------------
+
+/// A published set of program numbers. Never edited: a change is a new row.
+/// The live config is the highest version; with no rows, the code defaults in
+/// lib/rewards/config.ts apply.
+model RewardConfigVersion {
+  id                String   @id @default(cuid())
+  version           Int      @unique
+  /// Every knob, validated against the hard bounds before it is written.
+  knobs             Json
+  note              String?
+  publishedByUserId String
+  publishedByName   String?
+  publishedAt       DateTime @default(now())
+}
+
+/// A time-boxed earn multiplier, with an optional banner (section 12.5).
+model RewardCampaign {
+  id                 String         @id @default(cuid())
+  name               String
+  bannerText         String?
+  showBanner         Boolean        @default(true)
+  multiplier         Decimal        @db.Decimal(4, 2) // more than 1, at most 5
+  audience           CouponAudience @default(ALL)
+  prepaidOnly        Boolean        @default(false)
+  /// Tier keys; empty means every tier.
+  tiers              String[]
+  startsAt           DateTime
+  endsAt             DateTime
+  /// Boosted bookings per org; null means no limit.
+  maxShipmentsPerOrg Int?
+  isActive           Boolean        @default(true)
+
+  createdByUserId String?
+  createdByName   String?
+  updatedByUserId String?
+  updatedByName   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  rewardTransactions RewardTransaction[]
+
+  @@index([isActive, startsAt, endsAt])
 }

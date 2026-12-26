@@ -3,6 +3,7 @@
 import { useForm } from "react-hook-form";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,8 +82,10 @@ export function OrgProfileForm({
     setSaving(false);
     if (!result.ok) {
       setError(result.error);
+      toast.error("Contact details not saved", { description: result.error });
       return;
     }
+    toast.success("Contact details saved", { description: "Your next booking uses them." });
     onSaved?.();
   };
 

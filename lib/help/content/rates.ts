@@ -14,13 +14,13 @@ export const ratesArticles: HelpArticle[] = [
     order: 1,
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/rates" }],
-    keywords: ["price", "quote", "calculator", "cost", "export", "abroad", "compare", "transit time", "cheapest", "fastest"],
-    updated: "2026.11.26",
+    keywords: ["price", "quote", "calculator", "cost", "export", "abroad", "compare", "transit time", "cheapest", "fastest", "book", "book this rate"],
+    updated: "2026.12.26",
     related: ["chargeable-weight", "prices-and-tax", "book-international"],
     blocks: [
       {
         type: "p",
-        text: "[International Rates](app:/rates) shows what each of our services would charge for your parcel, side by side. Nothing is booked from this page.",
+        text: "[International Rates](app:/rates) shows what each of our services would charge for your parcel, side by side. Press **Book** on a card to start a booking with your route and boxes already filled in.",
       },
       {
         type: "steps",
@@ -47,6 +47,7 @@ export const ratesArticles: HelpArticle[] = [
           "Prices show **including GST** and **excluding GST**. You pay the price including GST.",
           "Open **View charge breakdown** on a card to see freight, fuel and other charges.",
           "Tick cards to **compare** them in a side panel.",
+          "**Book** on a card opens the booking form with the route, the boxes and that service carried over. You add the names, addresses and what is inside.",
         ],
       },
       {
@@ -83,7 +84,7 @@ export const ratesArticles: HelpArticle[] = [
         type: "callout",
         tone: "info",
         title: "These prices are a guide",
-        text: "Rates are fetched live when you search. The booking form fetches them again for the exact parcel you enter, and the price on its Review step is the one you pay.",
+        text: "Rates are fetched live when you search. The booking form fetches them again for the exact parcel you enter. When you start from a card, that service is shown first on the booking form's Rates step as **Your rate**. If its price is unchanged it is already selected; if it changed, you see the old and new price and choose whether to use it. When you pay, the price is checked with the carrier one last time; see [What the price includes](help:prices-and-tax).",
       },
       {
         type: "callout",
@@ -100,8 +101,8 @@ export const ratesArticles: HelpArticle[] = [
     order: 2,
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/domestic-rates" }],
-    keywords: ["india", "pincode", "courier", "within india", "local", "price", "invoice value"],
-    updated: "2026.11.26",
+    keywords: ["india", "pincode", "courier", "within india", "local", "price", "invoice value", "book"],
+    updated: "2026.12.26",
     related: ["book-domestic", "chargeable-weight"],
     blocks: [
       {
@@ -121,7 +122,7 @@ export const ratesArticles: HelpArticle[] = [
       },
       {
         type: "p",
-        text: "Results work the same way as international: sort, filter by courier, open the breakdown, compare. Each card shows the courier's logo, and couriers that offer more than one speed are grouped so you can pick between them. The same keyboard shortcuts work here.",
+        text: "Results work the same way as international: sort, filter by courier, open the breakdown, compare. Each card shows the courier's logo, and couriers that offer more than one speed are grouped so you can pick between them. The same keyboard shortcuts work here. **Book** on a card starts a domestic booking with the pincodes and boxes filled in, and that courier shown first on the Rates step.",
       },
     ],
   },
@@ -171,8 +172,8 @@ export const ratesArticles: HelpArticle[] = [
     category: "rates",
     order: 4,
     audiences: ["standard", "ba"],
-    keywords: ["gst", "tax", "duty", "duties", "customs duty", "import tax", "ddp", "ddu", "inclusive", "breakdown"],
-    updated: "2026.11.21",
+    keywords: ["gst", "tax", "duty", "duties", "customs duty", "import tax", "ddp", "ddu", "inclusive", "breakdown", "price changed", "new price"],
+    updated: "2026.12.26",
     related: ["invoices", "international-rates"],
     blocks: [
       { type: "heading", text: "GST is included" },
@@ -193,7 +194,8 @@ export const ratesArticles: HelpArticle[] = [
       {
         type: "list",
         items: [
-          "Before you pay: prices are fetched live, so a rate you saw on the calculator yesterday may differ today. The Review step is final.",
+          "Before you pay: prices are fetched live, so a rate you saw on the calculator yesterday may differ today.",
+          "When you press Pay: we ask the carrier for the price once more and charge exactly that. If it differs from the one on screen, up or down, nothing is charged; you see the old and new price and choose **Accept new price** or **Back to rates**. If the service is no longer offered, you are taken back to pick another. If the carrier does not answer, nothing is charged and you can try again in a minute.",
           "After you pay: carriers weigh and measure every parcel. If what you hand over is heavier or larger than what was booked, the carrier can charge the difference or hold the parcel until it is settled, so enter real weights and sizes.",
         ],
       },

@@ -9,6 +9,7 @@ import { DataTableFacetedFilter } from "@/components/data-table/DataTableFaceted
 import { DataTableViewOptions } from "@/components/data-table/DataTableViewOptions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { STATUS_CONFIG } from "@/utils/statusConfigColors";
 
 import {
@@ -83,8 +84,13 @@ export function ShipmentsTableSkeleton({
                   readOnly
                   value={query}
                   placeholder={shipmentSearchPlaceholder(client)}
-                  className="h-8 pl-8"
+                  className="h-8 pl-8 v2:pr-9"
                 />
+                {!query && (
+                  <Kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 v2:inline-flex">
+                    /
+                  </Kbd>
+                )}
               </div>
               <DataTableFacetedFilter
                 title="Status"

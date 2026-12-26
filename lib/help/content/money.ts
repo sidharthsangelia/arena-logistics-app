@@ -1,6 +1,8 @@
 import "server-only";
 
 import { WALLET_HISTORY_RANGE_DAYS } from "@/lib/wallet/historyRange";
+import { rewardsCouponsSwitchOn, rewardsRedemptionSwitchOn, rewardsSwitchOn, rewardsTopUpBonusSwitchOn } from "@/lib/rewards/switch";
+import { creditNotesEnabled } from "@/lib/invoices/tax/config";
 import type { HelpArticle } from "../types";
 
 export const moneyArticles: HelpArticle[] = [
@@ -13,7 +15,7 @@ export const moneyArticles: HelpArticle[] = [
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/wallet" }],
     keywords: ["wallet", "balance", "top up", "topup", "add money", "recharge", "payment", "refund", "transactions", "upi", "card"],
-    updated: "2026.11.21",
+    updated: "2026.12.25",
     related: ["invoices", "faq-payments"],
     blocks: [
       {
@@ -30,6 +32,14 @@ export const moneyArticles: HelpArticle[] = [
           { title: "Done", body: "The balance updates as soon as the payment is confirmed, usually within seconds." },
         ],
       },
+      ...(rewardsSwitchOn() && rewardsTopUpBonusSwitchOn()
+        ? [
+            {
+              type: "p" as const,
+              text: "Larger top-ups also earn bonus reward points, which unlock once you have spent the amount on shipments. See [Reward points](help:rewards).",
+            },
+          ]
+        : []),
       { type: "heading", text: "Reading the history" },
       {
         type: "p",
@@ -68,7 +78,7 @@ export const moneyArticles: HelpArticle[] = [
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/invoices" }],
     keywords: ["invoice", "tax invoice", "gst invoice", "bill", "credit note", "download", "outstanding", "overdue", "receipt", "gstin"],
-    updated: "2026.11.21",
+    updated: "2026.12.25",
     related: ["wallet", "prices-and-tax"],
     blocks: [
       {
@@ -92,11 +102,22 @@ export const moneyArticles: HelpArticle[] = [
           "**Download** gets the PDF. A new invoice may say **Preparing** for a few moments while its PDF is made.",
           "An unpaid bill past its due date shows as **Overdue**.",
           "A shipment's tax invoice is also on that shipment's page under **Documents**.",
+          ...(creditNotesEnabled()
+            ? ["If a booking is cancelled and stays cancelled for a day, a credit note reversing its tax invoice is added to the list, and the invoice shows as cancelled. Any refund reaches your wallet separately."]
+            : []),
         ],
       },
       {
         type: "p",
-        text: "The invoice number looks like `ARN112600047`: the prefix, the month and year, then a running number. The total on a booking invoice always matches what left your wallet, split into taxable value and GST.",
+        text: `The invoice number looks like \`ARN112600047\`: the prefix, the month and year, then a running number. The total on a booking invoice always matches what left your wallet, split into taxable value and GST.${
+          rewardsRedemptionSwitchOn()
+            ? " Reward points you used show as a **Discount (reward points)** line, and GST is charged on the lower amount."
+            : ""
+        }${
+          rewardsCouponsSwitchOn()
+            ? " A percent off coupon shows as its own **Discount** line, before any points, and lowers GST the same way."
+            : ""
+        }`,
       },
       {
         type: "callout",

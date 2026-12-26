@@ -7,13 +7,19 @@ import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusPill } from "@/components/ui/status-pill";
 
 import { formatDate, formatMoney, formatTime, formatWeight } from "@/utils/format";
-import { STATUS_CONFIG } from "@/utils/statusConfigColors";
+import {
+  SHIPMENT_JOURNEY_STEP,
+  SHIPMENT_JOURNEY_STEPS,
+  STATUS_CONFIG,
+} from "@/utils/statusConfigColors";
 import type { ShipmentRow } from "@/queries/shipments";
 import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHeader";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
 import { brandServiceName } from "@/lib/branding/serviceName";
+import { CopyIcon } from "@/components/booking/CopyButton";
 
 // Columns a user is allowed to hide via the "View" menu. Keep the identity
 // (shipmentNumber), status, and the row action pinned/always-visible.
@@ -64,7 +70,7 @@ function CarrierCell({
     <div>
       <p className="text-xs text-foreground">{vendorName ?? "—"}</p>
       {productName && (
-        <p className="mt-0.5 max-w-[130px] truncate text-[10px] text-muted-foreground">
+        <p className="mt-0.5 max-w-[130px] truncate text-[10px] text-muted-foreground v2:text-meta">
           {productName}
         </p>
       )}
@@ -74,12 +80,13 @@ function CarrierCell({
 
 // ── First-load placeholders ─────────────────────────────────────────────────
 // Each column's placeholder is sized to its real cell: a bar inside a box of the
-// real line's height (16px for text-xs, 14px for the 10px sub line), so rows
+// real line's height (16px for text-xs, 14px for the 10px sub line, 16px for
+// the new look's 12px one), so rows
 // are as tall as loaded ones and the columns settle at their loaded widths.
 
 function LineSkeleton({ width, small = false }: { width: string; small?: boolean }) {
   return (
-    <div className={small ? "mt-0.5 flex h-3.5 items-center" : "flex h-4 items-center"}>
+    <div className={small ? "mt-0.5 flex h-3.5 items-center v2:h-4" : "flex h-4 items-center"}>
       <Skeleton className={`${small ? "h-2.5" : "h-3"} ${width}`} />
     </div>
   );
@@ -103,6 +110,7 @@ export function getShipmentColumns(client = false): ColumnDef<ShipmentRow>[] {
       meta: { skeleton: <TwoLineSkeleton first="w-28" second="w-16" /> },
       header: ({ column }) => <DataTableColumnHeader column={column} title="Shipment" />,
       cell: ({ row }) => (
+        <div className="group/ref flex items-start gap-0.5">
         <Link
           href={
             client
@@ -119,15 +127,21 @@ export function getShipmentColumns(client = false): ColumnDef<ShipmentRow>[] {
                 would double the ink on every row to say what is usually
                 obvious from the route column beside it. */}
             {row.original.mode === "DOMESTIC" && (
-              <span className="rounded bg-muted px-1 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="rounded bg-muted px-1 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground v2:py-0 v2:text-meta v2:leading-4 v2:normal-case v2:tracking-normal">
                 Dom
               </span>
             )}
           </p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-0.5 text-[10px] text-muted-foreground v2:text-meta">
             {formatDate(row.original.createdAt)}
           </p>
         </Link>
+        <CopyIcon
+          value={row.original.shipmentNumber}
+          label="Shipment number"
+          className="-my-1 opacity-0 group-hover/ref:opacity-100 focus-visible:opacity-100"
+        />
+        </div>
       ),
     },
     {
@@ -139,7 +153,7 @@ export function getShipmentColumns(client = false): ColumnDef<ShipmentRow>[] {
         <div>
           <p className="text-xs font-medium text-foreground">{row.original.org.name}</p>
           {row.original.client && (
-            <p className="mt-0.5 text-[10px] text-muted-foreground">
+            <p className="mt-0.5 text-[10px] text-muted-foreground v2:text-meta">
               for {row.original.client.companyName}
             </p>
           )}
@@ -218,17 +232,42 @@ export function getShipmentColumns(client = false): ColumnDef<ShipmentRow>[] {
       accessorKey: "status",
       id: "status",
       enableHiding: false,
-      meta: { skeleton: <Skeleton className="h-5 w-20 rounded-4xl" /> },
+      meta: {
+        skeleton: (
+          <>
+            <Skeleton className="h-5 w-20 rounded-4xl v2:hidden" />
+            {/* New look: the StatusPill's label line and journey bar. */}
+            <div className="hidden flex-col gap-1 v2:flex">
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-20" />
+              </div>
+              <Skeleton className="h-1 w-20" />
+            </div>
+          </>
+        ),
+      },
       header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
       cell: ({ row }) => {
         const cfg = STATUS_CONFIG[row.original.status] ?? {
           label: row.original.status,
+          tone: "neutral" as const,
           className: "bg-secondary text-secondary-foreground border-border",
         };
+        // Both looks are rendered and CSS shows one: the badge for the current
+        // look, the dot, label and journey bar (decision D11) for the new one.
         return (
-          <Badge variant="outline" className={`text-[11px] font-medium ${cfg.className}`}>
-            {cfg.label}
-          </Badge>
+          <>
+            <Badge variant="outline" className={`text-[11px] v2:text-xs font-medium v2:hidden ${cfg.className}`}>
+              {cfg.label}
+            </Badge>
+            <StatusPill
+              className="hidden v2:inline-flex"
+              tone={cfg.tone}
+              label={cfg.label}
+              step={SHIPMENT_JOURNEY_STEP[row.original.status]}
+              steps={SHIPMENT_JOURNEY_STEPS}
+            />
+          </>
         );
       },
     },
@@ -244,7 +283,7 @@ export function getShipmentColumns(client = false): ColumnDef<ShipmentRow>[] {
             {bookedAt ? (
               <>
                 <p>{formatDate(bookedAt)}</p>
-                <p className="text-[10px]">{formatTime(bookedAt)}</p>
+                <p className="text-[10px] v2:text-meta">{formatTime(bookedAt)}</p>
               </>
             ) : (
               "—"

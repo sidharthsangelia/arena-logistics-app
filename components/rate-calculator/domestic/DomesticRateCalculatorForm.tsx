@@ -306,9 +306,9 @@ export default function DomesticRateCalculatorForm({
     <>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* ── Route ── */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-            <span className="text-xs font-semibold tracking-widest text-slate-500 dark:text-slate-400 uppercase">
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 bg-canvas border-b border-border">
+            <span className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
               Route
             </span>
           </div>
@@ -380,10 +380,10 @@ export default function DomesticRateCalculatorForm({
         </div>
 
         {/* ── Shipment ── */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm overflow-hidden">
-          <div className="flex items-center gap-2 px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <div className="flex items-center gap-2 px-5 py-3.5 bg-canvas border-b border-border">
             <Package className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs font-semibold tracking-widest text-slate-500 dark:text-slate-400 uppercase">
+            <span className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
               Shipment Details
             </span>
           </div>
@@ -511,10 +511,10 @@ export default function DomesticRateCalculatorForm({
         </div>
 
         {/* ── Carriers ── */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm overflow-hidden">
-          <div className="flex items-center gap-2 px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <div className="flex items-center gap-2 px-5 py-3.5 bg-canvas border-b border-border">
             <PlaneTakeoff className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs font-semibold tracking-widest text-slate-500 dark:text-slate-400 uppercase">
+            <span className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
               Carriers to query
             </span>
           </div>
@@ -551,7 +551,7 @@ export default function DomesticRateCalculatorForm({
                 );
               })}
             </div>
-            <p className="mt-2 text-[11px] text-slate-400">
+            <p className="mt-2 text-[11px] text-subtle-foreground">
               Leave all unchecked to query every carrier.
             </p>
           </div>
@@ -582,7 +582,7 @@ export default function DomesticRateCalculatorForm({
         </Button>
       </form>
       {loading && (
-        <p className="py-4 text-center text-sm text-slate-400">
+        <p className="py-4 text-center text-sm text-subtle-foreground">
           Querying carrier rate cards...
         </p>
       )}

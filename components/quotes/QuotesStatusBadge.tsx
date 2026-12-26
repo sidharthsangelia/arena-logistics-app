@@ -1,6 +1,7 @@
 // components/quotes/QuotesStatusBadge.tsx
 
 import type { QuoteStatus } from "@/generated/prisma";
+import { TONE_BADGE_V2, type Tone } from "@/lib/ui/tone";
 
 const STATUS_LABEL: Record<QuoteStatus, string> = {
   DRAFT:     "Draft",
@@ -23,20 +24,20 @@ const STATUS_STYLES: Record<QuoteStatus, string> = {
     "bg-red-50 text-red-600 ring-1 ring-red-200 dark:bg-red-950/50 dark:text-red-400 dark:ring-red-800",
 };
 
-const STATUS_DOT: Record<QuoteStatus, string> = {
-  DRAFT:     "bg-zinc-400 dark:bg-zinc-500",
-  SENT:      "bg-blue-500 dark:bg-blue-400",
-  ACCEPTED:  "bg-emerald-500 dark:bg-emerald-400",
-  EXPIRED:   "bg-amber-500 dark:bg-amber-400",
-  CANCELLED: "bg-red-500 dark:bg-red-400",
+/** New look: an expired or cancelled quote is over, not a warning. */
+const STATUS_TONE: Record<QuoteStatus, Tone> = {
+  DRAFT: "neutral",
+  SENT: "info",
+  ACCEPTED: "success",
+  EXPIRED: "neutral",
+  CANCELLED: "neutral",
 };
 
 export default function QuoteStatusBadge({ status }: { status: QuoteStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ${STATUS_STYLES[status]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ${STATUS_STYLES[status]} v2:ring-0 ${TONE_BADGE_V2[STATUS_TONE[status]]}`}
     >
-    
       {STATUS_LABEL[status]}
     </span>
   );
