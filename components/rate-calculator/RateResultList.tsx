@@ -49,8 +49,13 @@ import { AlertTriangle } from "lucide-react";
 import { useAppStore } from "@/store";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
 import { useCanGenerateQuote } from "@/hooks/useCanGenerateQuote";
+import { useStartBooking } from "@/components/booking/useStartBooking";
+import { rateSeedFrom } from "@/lib/booking/seed";
 import type { RateQuote } from "@/lib/types";
 import RateResultCard from "./RateResultCard";
+import RateResultCardV2 from "./RateResultCardV2";
+import { pickBestValue } from "@/lib/rates/bestValue";
+import { useUiV2 } from "@/lib/ui/uiV2Store";
 import ComparePanel from "./ComparePanel";
 import QuoteSheet from "./QuoteSheet";
 import { quoteKey } from "./ComparePanel";
@@ -79,6 +84,7 @@ export default function RateResultsList({
   variant?: RateVariant;
 }) {
   // -- Store reads -----------------------------------------------------------
+  const v2 = useUiV2();
   const quotes = useAppStore((s) => s.quotes);
   const vendorErrors = useAppStore((s) => s.vendorErrors);
 
@@ -87,6 +93,21 @@ export default function RateResultsList({
 
   // Only Business Associates (and Arena staff) can turn a rate into a quote.
   const canGenerateQuote = useCanGenerateQuote();
+
+  // Book straight from a card (docs/uiUxReview.md 7.11). Customers only: Arena
+  // staff do not book for customers from the rates page. The seed is built from
+  // the request that produced these results, so the booking form opens with
+  // the same route and boxes.
+  const rateRequest = useAppStore((s) => s.request);
+  const booking = useStartBooking();
+  const bookFor = (q: RateQuote) =>
+    !isArena && rateRequest
+      ? () =>
+          booking.start(
+            rateSeedFrom(rateRequest, q, variant === "domestic" ? "DOMESTIC" : "INTERNATIONAL"),
+            quoteKey(q),
+          )
+      : undefined;
 
   const sortBy = useAppStore((s) => s.sortBy);
   const activeCarriers = useAppStore((s) => s.activeCarriers);
@@ -216,6 +237,24 @@ export default function RateResultsList({
     return quoteKey(withTat.reduce((a, b) => (a.tatDays < b.tatDays ? a : b)));
   }, [quotes]);
 
+  // New look only: the one "Best value" card (lib/rates/bestValue.ts). Like
+  // the badges above it is read off the full result set, so filtering never
+  // moves it to another card.
+  const bestValueId = useMemo<string | null>(() => {
+    if (!v2) return null;
+    const best = pickBestValue(quotes);
+    return best ? quoteKey(best) : null;
+  }, [quotes, v2]);
+
+  // Under the default sort the Best value card leads the grid (7.2). Any
+  // other sort the user picked is respected as is.
+  const orderedGroups = useMemo(() => {
+    if (!bestValueId || sortBy !== "price-asc") return groups;
+    const i = groups.findIndex((g) => quoteKey(g.best) === bestValueId);
+    if (i <= 0) return groups;
+    return [groups[i], ...groups.slice(0, i), ...groups.slice(i + 1)];
+  }, [groups, bestValueId, sortBy]);
+
   // Summary stat bar
   const stats = useMemo(() => {
     if (!quotes.length) return null;
@@ -244,14 +283,15 @@ export default function RateResultsList({
 
   return (
     <div className="space-y-4">
+      {booking.dialog}
       {/* ── Vendor errors -─-*/}
       {vendorErrors.length > 0 && (
-        <Alert variant="default" className="border-amber-300 bg-amber-50">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <AlertTitle className="text-amber-800">
+        <Alert variant="default" className="border-amber-300 bg-amber-50 v2:border-tone-warning/30 v2:bg-tone-warning/8">
+          <AlertTriangle className="h-4 w-4 text-amber-600 v2:text-tone-warning" />
+          <AlertTitle className="text-amber-800 v2:text-foreground">
             Some carriers could not be reached
           </AlertTitle>
-          <AlertDescription className="text-amber-700 space-y-1 mt-1">
+          <AlertDescription className="text-amber-700 space-y-1 mt-1 v2:text-muted-foreground">
             {isArena ? (
               vendorErrors.map((err) => (
                 <p key={err.vendorId} className="text-sm">
@@ -273,20 +313,34 @@ export default function RateResultsList({
       activeCarriers.length > 0 ||
       activeBrands.length > 0 ? (
         <>
-          {/* ── Stats bar -─-*/}
-          {stats && (
-           <Stats stats={stats} />
+          {v2 ? (
+            // New look: one quiet row (what came back, then sort, view and
+            // compare), with the carrier filter as plain chips under it.
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {stats && <Stats stats={stats} />}
+                <Toolbar carriers={carriers} />
+              </div>
+              {variant === "international" && <BrandFilter />}
+            </div>
+          ) : (
+            <>
+              {/* ── Stats bar -─-*/}
+              {stats && (
+               <Stats stats={stats} />
+              )}
+
+              {/* ── Carrier-brand filter (international only, shown to everyone) -─-*/}
+              {variant === "international" && <BrandFilter />}
+
+              {/* ── Toolbar -───-*/}
+              <Toolbar carriers={carriers} />
+            </>
           )}
-
-          {/* ── Carrier-brand filter (international only, shown to everyone) -─-*/}
-          {variant === "international" && <BrandFilter />}
-
-          {/* ── Toolbar -───-*/}
-          <Toolbar carriers={carriers} />
 
           {/* Compare hint */}
           {compareMode && (
-            <div className="flex items-center justify-between rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700">
+            <div className="flex items-center justify-between rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700 v2:h-10 v2:border-transparent v2:bg-primary-soft v2:py-0 v2:text-label v2:text-primary-soft-foreground">
               <span>
                 Select up to 3 carriers to compare.{" "}
                 {compareIds.length > 0 && (
@@ -296,7 +350,7 @@ export default function RateResultsList({
               {compareIds.length > 0 && (
                 <button
                   onClick={clearCompareIds}
-                  className="text-blue-500 underline underline-offset-2 hover:text-blue-700"
+                  className="text-blue-500 underline underline-offset-2 hover:text-blue-700 dark:hover:text-blue-400"
                 >
                   Clear selection
                 </button>
@@ -306,20 +360,43 @@ export default function RateResultsList({
 
           {/* ── Cards grid / list ─────-*/}
           {processed.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-subtle-foreground">
               No carriers match the active filters.
             </p>
           ) : (
             <div
               className={
                 viewMode === "grid"
-                  ? "grid gap-3 sm:grid-cols-2"
+                  ? "grid gap-3 sm:grid-cols-2 v2:gap-4"
                   : "flex flex-col gap-3"
               }
             >
-              {groups.map((group, i) => {
+              {(v2 ? orderedGroups : groups).map((group, i) => {
                 const quote = group.best;
                 const id = quoteKey(quote);
+                if (v2) {
+                  return (
+                    <RateResultCardV2
+                      key={group.key}
+                      quote={quote}
+                      isCheapest={id === cheapestId}
+                      isFastest={id === fastestId}
+                      isBestValue={id === bestValueId}
+                      compareMode={compareMode}
+                      isCompareSelected={compareIds.includes(id)}
+                      isCompareDisabled={compareIds.length >= 3 && !compareIds.includes(id)}
+                      onClick={() => handleCardClick(quote)}
+                      variant={variant}
+                      canGenerateQuote={canGenerateQuote}
+                      alternatives={group.alternatives}
+                      courierLabel={group.label}
+                      isAlternativeFastest={(q) => quoteKey(q) === fastestId}
+                      alternativeId={quoteKey}
+                      onBook={bookFor(quote)}
+                      bookPending={booking.pendingKey === id}
+                    />
+                  );
+                }
                 return (
                   <RateResultCard
                     key={group.key}
@@ -342,6 +419,8 @@ export default function RateResultsList({
                     // disclosure says so rather than letting the badge vanish.
                     isAlternativeFastest={(q) => quoteKey(q) === fastestId}
                     alternativeId={quoteKey}
+                    onBook={bookFor(quote)}
+                    bookPending={booking.pendingKey === id}
                   />
                 );
               })}
@@ -359,7 +438,7 @@ export default function RateResultsList({
         </>
       ) : (
         vendorErrors.length === 0 && (
-          <p className="py-8 text-center text-sm text-slate-400">
+          <p className="py-8 text-center text-sm text-subtle-foreground">
             No quotes returned. Try adjusting the shipment details.
           </p>
         )

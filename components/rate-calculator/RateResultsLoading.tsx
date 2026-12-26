@@ -16,6 +16,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppStore } from "@/store";
 import Toolbar from "./rateResultList/Toolbar";
+import { RateCardV2Skeleton } from "./RateResultCardV2";
+import { useUiV2 } from "@/lib/ui/uiV2Store";
 
 const STAT_LABELS = [
   { label: "Quotes", width: "w-8" },
@@ -28,14 +30,37 @@ const PLACEHOLDER_CARDS = 4;
 export default function RateResultsLoading() {
   const viewMode = useAppStore((s) => s.viewMode);
   const isList = viewMode === "list";
+  const v2 = useUiV2();
+
+  if (v2) {
+    // New look: the summary line and toolbar row, then cards built to
+    // RateResultCardV2's row heights.
+    return (
+      <div className="space-y-4" aria-busy="true" aria-label="Loading rates">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex h-8 items-center">
+              <Skeleton className="h-4 w-56" />
+            </div>
+            <Toolbar carriers={[]} />
+          </div>
+        </div>
+        <div className={isList ? "flex flex-col gap-3" : "grid gap-4 sm:grid-cols-2"}>
+          {Array.from({ length: PLACEHOLDER_CARDS }, (_, i) => (
+            <RateCardV2Skeleton key={i} />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Loading rates">
       {/* Same box as Stats.tsx; labels real, figures pending. */}
-      <div className="flex flex-wrap items-center gap-8 rounded-xl border border-slate-200 bg-white px-5 py-4">
+      <div className="flex flex-wrap items-center gap-8 rounded-xl border border-border bg-card px-5 py-4">
         {STAT_LABELS.map((s) => (
           <div key={s.label}>
-            <p className="text-xs text-slate-500">{s.label}</p>
+            <p className="text-xs text-muted-foreground">{s.label}</p>
             <div className="flex h-7 items-center">
               <Skeleton className={`h-5 ${s.width}`} />
             </div>

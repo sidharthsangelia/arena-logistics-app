@@ -27,10 +27,10 @@ export const BOX_GRID =
 export const BOX_INPUT_HEIGHT = "h-9";
 
 export const SECTION_LABEL_TEXT =
-  "text-xs font-semibold uppercase tracking-widest text-muted-foreground";
+  "text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground";
 
 export const BOX_COLUMN_HEADER =
-  "hidden px-1 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:grid";
+  "hidden px-1 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:grid v2:text-meta v2:normal-case v2:tracking-normal";
 
 export const BOX_COLUMNS = [
   { label: "Qty", tip: "How many identical boxes of this size and weight." },

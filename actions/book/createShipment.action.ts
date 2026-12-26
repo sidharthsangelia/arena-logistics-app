@@ -136,6 +136,8 @@ import {
 } from "@/lib/rewards/couponLedger";
 import { destinationIso, type CouponBookingFacts } from "@/lib/rewards/coupons";
 import { taxTreatmentFor } from "@/lib/invoices/tax/config";
+import { requoteBooking } from "@/lib/booking/requote.server";
+import type { PriceCheckFailure } from "@/lib/booking/priceCheck";
 
 // ---------------------------------------------------------------------------
 // Public return type — fully JSON-serialisable
@@ -188,6 +190,13 @@ export type CreateShipmentResult =
         availableRupees: number;
         requiredRupees: number;
       };
+      /**
+       * Set when the payment re-quote refused the booking (see
+       * lib/booking/requote.server.ts): the carrier's price moved, the service
+       * is gone, or the carrier did not answer. Nothing was charged. On a
+       * price change it carries the fresh options for the customer to accept.
+       */
+      priceCheck?: PriceCheckFailure;
     };
 
 // ---------------------------------------------------------------------------
@@ -540,6 +549,24 @@ function buildPackageRow(box: CargoBox, currency: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Price check copy
+// ---------------------------------------------------------------------------
+
+/** What the customer reads when the payment re-quote refused the booking. */
+function priceCheckMessage(failure: PriceCheckFailure): string {
+  switch (failure.kind) {
+    case "PRICE_CHANGED":
+      return "The carrier's price changed since you picked this rate. Nothing was charged. Check the new price and book again.";
+    case "SERVICE_UNAVAILABLE":
+      return failure.leg === "firstMile"
+        ? "That pickup courier is no longer available for this address. Nothing was charged. Pick another on the Pickup step."
+        : "This service is no longer offered for these details. Nothing was charged. Pick another rate.";
+    case "QUOTE_FAILED":
+      return "We could not confirm the price with the carrier. Nothing was charged. Try again in a minute.";
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main action
 // ---------------------------------------------------------------------------
 
@@ -626,7 +653,39 @@ export async function createShipmentAction(
 
     // Narrowed to PreflightOk — all properties are safely accessible and
     // guaranteed to be real finite numbers from here on.
-    const { totalWeightKg, servicePrice, firstMileCharge } = check;
+    const { totalWeightKg } = check;
+
+    // ── 2a. Price check ───────────────────────────────────────────────────
+    // The posted prices are only what the customer SAW. What we charge comes
+    // from the carrier, asked again now for the exact service chosen, with the
+    // org markup applied on the server. Before this, the wallet was debited
+    // whatever price the request carried, so an edited request could book for
+    // nothing. Any difference, up or down, is shown to the customer to accept
+    // rather than charged quietly (docs/uiUxReview.md 7.11).
+    Sentry.addBreadcrumb({ message: "Re-quoting with the carrier", level: "info" });
+    const requote = await requoteBooking(data, clerkOrgId);
+    if (!requote.ok) {
+      scope.setTag("requote", requote.kind);
+      if (requote.kind === "QUOTE_FAILED") {
+        Sentry.captureMessage("Carrier re-quote failed at payment", {
+          level: "warning",
+          tags: { step: "requote", leg: requote.leg, vendorId: data.selectedService?.vendorId ?? "none" },
+        });
+      }
+      return { success: false, message: priceCheckMessage(requote), priceCheck: requote };
+    }
+    // From here on the booking carries the carrier's options, so the snapshot,
+    // the invoice lines and the reward estimate all use the verified charges.
+    data = {
+      ...data,
+      selectedService: requote.service,
+      firstMile: requote.firstMile ?? data.firstMile,
+    };
+    const servicePrice = Number(requote.service.price);
+    const firstMileCharge =
+      !isDomestic && data.pickupIncluded && requote.firstMile
+        ? Number(requote.firstMile.price)
+        : 0;
 
     // The wallet is debited for the full booking total: the international
     // service plus the door → hub first-mile leg (0 when pickup wasn't opted

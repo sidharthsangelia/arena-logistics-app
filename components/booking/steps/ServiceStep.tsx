@@ -16,87 +16,16 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 import type { BookingFormData } from "@/types/booking.types";
-import type { RateRequest, RateQuote } from "@/lib/types";
+import type { RateQuote } from "@/lib/types";
 import { getRatesAction } from "@/actions/rates.action";
-import { COUNTRY_TO_ISO } from "@/utils/data";
-import {
-  boxesToRatePackages,
-  totalActualWeight,
-  totalBoxCount,
-  totalChargeableWeight,
-  totalDeclaredValue,
-} from "@/lib/booking/cargo";
+import { totalBoxCount, totalChargeableWeight } from "@/lib/booking/cargo";
 import type { RewardsEstimateContext } from "@/lib/rewards/estimate";
 import { RateOptionPicker, quoteToServiceOption } from "../RateOptionPicker";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
 import { Skeleton } from "@/components/ui/skeleton";
-
-function toISO(country: string): string {
-  if (!country) return "";
-  if (country.length === 2) return country.toUpperCase();
-  return COUNTRY_TO_ISO[country] ?? country.slice(0, 2).toUpperCase();
-}
-
-/**
- * Builds the rate request payload.
- *
- * Sends the real per-box `packages` array (one entry per line item, each
- * with its own per-box weight, dimensions and quantity). The adapters decide
- * per vendor how to consume it: Shipmozo takes the multi-box array natively;
- * Skart and Aramex collapse it to one chargeable weight via
- * lib/pricing/chargeableWeight (per-package max → sum). This replaces the old
- * "sum weight + largest single box" hack that mispriced mixed shipments.
- *
- * The legacy single `weight`/`quantity`/`dimensions` fields are still derived
- * as a fallback so any external consumer of the same shape keeps working, but
- * `packages` is the source of truth once present.
- *
- * `declaredValue` (total declared goods value) is sent for Shipmozo's customs
- * duty calculation.
- */
-function buildRateRequest(data: BookingFormData): RateRequest {
-  const boxes = data.boxes;
-  if (!boxes.length) throw new Error("At least one box is required.");
-
-  const packages = boxesToRatePackages(boxes);
-
-  const totalWeight = totalActualWeight(boxes);
-  const totalPieces = totalBoxCount(boxes);
-  const declaredValue = totalDeclaredValue(boxes);
-  const firstDescription = boxes[0]?.contents[0]?.description || "General Cargo";
-
-  return {
-    origin: {
-      city: data.consignor.city,
-      pincode: data.consignor.postalCode,
-      countryCode: toISO(data.consignor.country),
-      country: data.consignor.country.toUpperCase(),
-      line1: data.consignor.addressLine1,
-    },
-    destination: {
-      city: data.consignee.city,
-      pincode: data.consignee.postalCode,
-      countryCode: toISO(data.consignee.country),
-      country: data.consignee.country.toUpperCase(),
-      line1: data.consignee.addressLine1,
-    },
-    shipment: {
-      // Preferred multi-piece path.
-      packages,
-      declaredValue,
-      description: firstDescription,
-      // Legacy aggregate fallback (first box represents dimensions).
-      weight: totalWeight,
-      quantity: totalPieces,
-      dimensions: {
-        length: Math.max(Number(boxes[0]?.lengthCm) || 0, 1),
-        width: Math.max(Number(boxes[0]?.widthCm) || 0, 1),
-        height: Math.max(Number(boxes[0]?.heightCm) || 0, 1),
-        unit: "cm" as const,
-      },
-    },
-  };
-}
+import { HelpHint } from "@/components/help/HelpHint";
+import { buildInternationalRateRequest } from "@/lib/booking/internationalRequest";
+import { SeedRateNotice, seedRateMatch } from "../SeedRateNotice";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -182,7 +111,7 @@ export default function ServiceSelectionStep({
 
     startTransition(async () => {
       try {
-        const request = buildRateRequest(formData);
+        const request = buildInternationalRateRequest(formData);
         const result = await getRatesAction(request);
 
         if (!result.success && result.quotes.length === 0) {
@@ -193,6 +122,14 @@ export default function ServiceSelectionStep({
         setQuotes(result.quotes);
         setVendorErrors(result.vendorErrors ?? []);
         setHasFetched(true);
+
+        // Started from a rate card: if that service still has the price the
+        // customer saw, select it for them. A changed price waits for them to
+        // accept it on the "Your rate" notice (docs/uiUxReview.md 7.11).
+        const seeded = seedRateMatch(result.quotes, formData.seedRate);
+        if (seeded?.quote && seeded.samePrice && !selectedService) {
+          setValue("selectedService", quoteToServiceOption(seeded.quote), { shouldValidate: true });
+        }
       } catch (err) {
         setFetchError(err instanceof Error ? err.message : "Unexpected error fetching rates.");
       }
@@ -219,7 +156,10 @@ export default function ServiceSelectionStep({
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Pick your shipping service</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            Pick your shipping service
+            <HelpHint slug="prices-and-tax" label="What the price includes" />
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Live quotes from our carrier network. Sort, filter, and open any
             card to see exactly what makes up the price.
@@ -260,10 +200,10 @@ export default function ServiceSelectionStep({
       )}
 
       {!isPending && vendorErrors.length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
           <p className="mb-1 font-medium">Some carriers didn&apos;t respond:</p>
           {isArena ? (
-            <ul className="space-y-0.5 text-amber-700">
+            <ul className="space-y-0.5 text-amber-700 dark:text-amber-400">
               {vendorErrors.map((e) => (
                 <li key={e.vendorId}>
                   <span className="font-medium">{e.vendorId}</span>: {e.message}
@@ -271,7 +211,7 @@ export default function ServiceSelectionStep({
               ))}
             </ul>
           ) : (
-            <p className="text-amber-700">
+            <p className="text-amber-700 dark:text-amber-400">
               A few carriers didn&apos;t return a rate this time. The options
               below are still complete and ready to book.
             </p>
@@ -280,6 +220,15 @@ export default function ServiceSelectionStep({
       )}
 
       {!isPending && quotes.length > 0 && (
+        <>
+          {formData.seedRate && (
+            <SeedRateNotice
+              seedRate={formData.seedRate}
+              quotes={quotes}
+              selectedKey={selectedService?.productCode ?? null}
+              onUse={(q) => setValue("selectedService", quoteToServiceOption(q), { shouldValidate: true })}
+            />
+          )}
         <RateOptionPicker
           quotes={quotes}
           selectedKey={selectedService?.productCode ?? null}
@@ -287,6 +236,7 @@ export default function ServiceSelectionStep({
           showCarrierLogo
           earnEstimate={rewards ? { ctx: rewards, mode: "INTERNATIONAL" } : null}
         />
+        </>
       )}
 
       {!isPending && hasFetched && quotes.length === 0 && !fetchError && (

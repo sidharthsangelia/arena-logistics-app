@@ -156,7 +156,7 @@ function KycStatusBadge({ data }: { data: BookingFormData }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
       <Clock3 className="h-3 w-3" />
       {missing.length} still needed
     </span>
@@ -175,7 +175,7 @@ function KycBlock({ data }: { data: BookingFormData }) {
       <div className="grid gap-2 sm:grid-cols-2">
         {uploaded.map(([key, meta]) => (
           <div key={key} className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-            <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="min-w-0">
               <p className="font-medium text-foreground">{KYC_LABELS[key] ?? key}</p>
               <p className="truncate text-muted-foreground">{meta.fileName}</p>
@@ -184,7 +184,7 @@ function KycBlock({ data }: { data: BookingFormData }) {
         ))}
       </div>
       {missing.length > 0 && (
-        <p className="text-xs text-amber-700">
+        <p className="text-xs text-amber-700 dark:text-amber-400">
           Still needed for {SHIPMENT_TYPE_LABELS[data.shipmentType]}:{" "}
           {missing.map((k) => KYC_LABELS[k] ?? k).join(", ")}
         </p>
@@ -227,7 +227,7 @@ function DomesticDocsStatusBadge({ data }: { data: BookingFormData }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
       <Clock3 className="h-3 w-3" />
       {outstanding} still needed
     </span>
@@ -264,7 +264,7 @@ function DomesticDocsBlock({ data }: { data: BookingFormData }) {
               key={config.key}
               className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs"
             >
-              <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <div className="min-w-0">
                 <p className="font-medium text-foreground">
                   {config.label}
@@ -292,9 +292,9 @@ function DomesticDocsBlock({ data }: { data: BookingFormData }) {
       {needsEwayBill && (
         <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
           {hasEwayBillNumber ? (
-            <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
           )}
           <div className="min-w-0">
             <p className="font-medium text-foreground">E-way bill number</p>
@@ -308,7 +308,7 @@ function DomesticDocsBlock({ data }: { data: BookingFormData }) {
       )}
 
       {missing.length > 0 && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-700">
+        <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           Still needed:{" "}
           {missing.map((k) => DOMESTIC_DOC_LABEL_BY_KEY[k] ?? k).join(", ")}
@@ -343,7 +343,7 @@ function ShipmentItemsBlock({ data }: { data: BookingFormData }) {
           {chargeable.toLocaleString("en-IN", { maximumFractionDigits: 2 })} kg chargeable
         </span>
         {invoiceMode === "UPLOAD" && uploadedInvoice && (
-          <span className="flex items-center gap-1 text-emerald-600">
+          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
             <FileCheck2 className="h-3 w-3" />
             {uploadedInvoice.fileName} attached
           </span>

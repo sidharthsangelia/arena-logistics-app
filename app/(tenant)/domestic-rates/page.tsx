@@ -15,6 +15,7 @@
 
 import type { Metadata } from "next";
 import RatesClient from "@/app/(tenant)/rates/RatesClient";
+import { RatesPageHeader, RATES_V2_TITLE } from "@/components/rate-calculator/RatesPageHeader";
 
 export const metadata: Metadata = {
   title: "Domestic rates",
@@ -24,17 +25,13 @@ export const metadata: Metadata = {
 
 export default function DomesticRatesPage() {
   return (
-    <main className="min-h-screen bg-muted/30">
+    <main className="min-h-screen bg-muted/30 v2:bg-transparent">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Page header — server-rendered, no JS required */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Domestic Rate Calculator
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Compare live domestic courier rates by pincode in seconds.
-          </p>
-        </div>
+        <RatesPageHeader
+          title="Domestic Rate Calculator"
+          v2Title={RATES_V2_TITLE.domestic}
+          subtitle="Compare live domestic courier rates by pincode in seconds."
+        />
 
         {/* Interactive client subtree (shared with the international calculator) */}
         <RatesClient scope="domestic" />
