@@ -23,12 +23,14 @@ export const clerkAppearance = {
     fontFamily: "inherit",
     borderRadius: "var(--radius)",
   },
+  // Clerk's own styles are unlayered, so they beat Tailwind's utilities
+  // layer; every class here needs the important modifier to apply at all.
   elements: {
-    rootBox: "w-full",
-    cardBox: "w-full shadow-sm",
+    rootBox: "w-full!",
+    cardBox: "w-full! shadow-sm! v2:shadow-raised!",
     // Our page already shows the emblem; a second logo in the card is noise.
-    logoBox: "hidden",
-    headerTitle: "text-xl font-semibold tracking-tight",
-    formButtonPrimary: "shadow-none",
+    logoBox: "hidden!",
+    headerTitle: "text-xl! font-semibold! tracking-tight!",
+    formButtonPrimary: "shadow-none! v2:bg-none!",
   },
 } as const;
