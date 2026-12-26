@@ -104,6 +104,8 @@ export const RATE_LIMIT_POLICIES = {
   ratesInternational: { limit: 30, windowMs: 60_000 },
   /** getDomesticRatesAction — Shipmozo domestic. Per org. */
   ratesDomestic: { limit: 30, windowMs: 60_000 },
+  /** sendQuoteEmailAction. Per org: each one is an email from Arena's address. */
+  quoteEmail: { limit: 20, windowMs: 60_000 },
   /**
    * ── PUBLIC API (/api/v1) ─────────────────────────────────────────────────
    * These replace the old ratesApiCaller/ratesApiGlobal pair, which threw an IP

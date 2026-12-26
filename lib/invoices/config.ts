@@ -8,7 +8,9 @@
  */
 
 import { z } from "zod";
+import { uploadedFileUrl } from "@/lib/security/uploadUrl";
 import { InvoiceStatus } from "@/generated/prisma";
+import { TONE_BADGE_V2 } from "@/lib/ui/tone";
 
 // ---------------------------------------------------------------------------
 // Pagination + sorting
@@ -304,24 +306,24 @@ export const INVOICE_STATUS_CONFIG: Record<
     label: "Unpaid",
     description: "Awaiting payment.",
     className:
-      "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800",
+      "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800 " + TONE_BADGE_V2.warning,
   },
   OVERDUE: {
     label: "Overdue",
     description: "Unpaid and past its due date.",
     className:
-      "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800",
+      "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800 " + TONE_BADGE_V2.danger,
   },
   PAID: {
     label: "Paid",
     description: "Settled in full.",
     className:
-      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800",
+      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800 " + TONE_BADGE_V2.success,
   },
   CANCELLED: {
     label: "Cancelled",
     description: "Voided by Arena. Kept for the record.",
-    className: "bg-secondary text-muted-foreground border-border",
+    className: "bg-secondary text-muted-foreground border-border " + TONE_BADGE_V2.neutral,
   },
 };
 
@@ -363,7 +365,7 @@ export const createInvoiceSchema = z
     notes: z.string().trim().max(2000).nullable().optional(),
 
     // file (from UploadThing)
-    fileUrl: z.string().url(),
+    fileUrl: uploadedFileUrl,
     fileKey: z.string().min(1),
     fileName: z.string().min(1),
     fileSize: z.number().int().nonnegative(),

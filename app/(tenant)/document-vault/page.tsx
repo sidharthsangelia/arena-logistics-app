@@ -115,7 +115,7 @@ export default async function VaultPage({
 async function VaultSubtitle() {
   const { org } = await getCurrentOrgContext();
   return (
-    <p className="mt-1 text-sm text-muted-foreground">
+    <p className="mt-1 text-sm text-muted-foreground v2:text-body">
       {org.isBusinessAssociate
         ? "Your organisation's documents and every client's KYC, all in one place."
         : "Your identity and export documents, saved once and reused on every booking."}
@@ -125,7 +125,7 @@ async function VaultSubtitle() {
 
 async function MyDocuments() {
   const { org } = await getCurrentOrgContext();
-  const docs = await getCachedOrgKycDocs(org.id);
+  const docs = await getCachedOrgKycDocs();
   return <OrgDocumentsSection orgId={org.id} initialDocs={docs} />;
 }
 
@@ -136,7 +136,7 @@ async function ClientDocumentsSection({ params }: { params: VaultListParams }) {
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">
+        <h2 className="text-lg font-semibold tracking-tight v2:text-lead">
           Client documents
         </h2>
         <p className="text-sm text-muted-foreground">

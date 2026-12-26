@@ -19,6 +19,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 
 import { prisma } from "@/utils/db";
 import { getCurrentOrg, assertOrgOwnsClient } from "@/actions/book/getOrgs";
+import { isUploadedFileUrl } from "@/lib/security/uploadUrl";
 import { KycDocType, PartyType, type Prisma } from "@/generated/prisma";
 import type { Party } from "@/types/booking";
 import {
@@ -184,9 +185,11 @@ function orgKycDocsTag(orgId: string) {
   return `kyc-docs:org:${orgId}`;
 }
 
-export async function getCachedOrgKycDocs(
-  orgId: string,
-): Promise<PartyKycDoc[]> {
+export async function getCachedOrgKycDocs(): Promise<PartyKycDoc[]> {
+  // From the session, never a parameter: this is a server action, so anything
+  // it accepted could be another org's id.
+  const { id: orgId } = await getCurrentOrg();
+
   const read = unstable_cache(
     () => fetchKycDocsForParty(orgId, null, PartyType.ORG),
     [`kyc-docs:org:${orgId}`],
@@ -240,6 +243,10 @@ export async function saveKycDocAction(
 
     const docType: KycDocType = KYC_KEY_TO_DOC_TYPE[input.key];
     if (!docType) return { success: false, message: "Unknown document type." };
+    // The upload finished in the browser, so the link it reports is user input.
+    if (!isUploadedFileUrl(input.fileUrl)) {
+      return { success: false, message: "Upload the file again." };
+    }
 
     // Re-validated here with the form's own rules: the client check is for the
     // user's benefit, this one is the one that counts.

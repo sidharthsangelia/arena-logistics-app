@@ -13,7 +13,9 @@ export async function GET(req: NextRequest) {
   // Reject anything that doesn't carry it so the route can't be
   // triggered manually in production.
   const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  // A missing secret must not open the route ("Bearer undefined" would match).
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

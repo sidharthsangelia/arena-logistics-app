@@ -4,6 +4,8 @@ import { Resend } from "resend";
 import { prisma } from "@/utils/db";
 import { revalidatePath } from "next/cache";
 import { getDbOrgId } from "@/utils/tenant";
+import { isUploadedFileUrl } from "@/lib/security/uploadUrl";
+import { checkRateLimit } from "@/lib/rateLimit";
 import * as Sentry from "@sentry/nextjs";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -13,7 +15,6 @@ export type SendQuoteEmailInput = {
   to:         string;
   subject:    string;
   body:       string;
-  pdfUrl:     string;
   markAsSent: boolean;
 };
 
@@ -24,14 +25,40 @@ export type SendQuoteEmailResult =
 export async function sendQuoteEmailAction(
   input: SendQuoteEmailInput,
 ): Promise<SendQuoteEmailResult> {
-  const { quoteId, to, subject, body, pdfUrl, markAsSent } = input;
+  const { quoteId, to, markAsSent } = input;
+  const subject = String(input.subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  const body = String(input.body ?? "").slice(0, 10_000);
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(to)) {
     return { success: false, error: "Invalid email address." };
   }
 
+  if (!subject) return { success: false, error: "Add a subject." };
+
   const orgId = await getDbOrgId();
+
+  // The quote has to be the caller's own, and the link in the email is the PDF
+  // we hold for it. Taking either from the browser would let any account send
+  // any link to anyone from Arena's address.
+  const quote = await prisma.quote.findFirst({
+    where: { id: quoteId, orgId },
+    select: { pdfUrl: true },
+  });
+  if (!quote) return { success: false, error: "Quote not found." };
+  if (!isUploadedFileUrl(quote.pdfUrl)) {
+    return { success: false, error: "This quote has no PDF yet. Save it again first." };
+  }
+  const pdfUrl = quote.pdfUrl;
+
+  const throttle = checkRateLimit("quoteEmail", orgId);
+  if (!throttle.ok) {
+    return {
+      success: false,
+      error: `Too many emails at once. Wait ${throttle.retryAfterSeconds}s and try again.`,
+    };
+  }
+
   let resendEmailId: string | null = null;
 
   try {

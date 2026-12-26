@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { uploadedFileUrl } from "@/lib/security/uploadUrl";
 
 import { kycNumberSpecForDocType } from "@/lib/kyc/idNumbers";
 
@@ -83,7 +84,7 @@ export const saveKycDocumentSchema = z.object({
   docNumber:   z.string().max(20).nullable().optional(),
   // Aadhaar only: the full number as AES-GCM ciphertext. See lib/kyc/aadhaarVault.ts.
   aadhaarEncrypted: z.string().max(200).nullable().optional(),
-  fileUrl:     z.string().url(),
+  fileUrl:     uploadedFileUrl,
   fileKey:     z.string().min(1),
   fileName:    z.string().min(1),
   fileSize:    z.number().int().positive(),

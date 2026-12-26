@@ -14,7 +14,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { getArenaAuth } from "@/utils/arena-auth";
 import { prisma } from "@/utils/db";
 
 export async function GET(req: NextRequest) {
@@ -22,9 +22,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Arena staff only. This swaps the live rate sheet for every customer.
+  const { userId, isArenaMember } = await getArenaAuth();
+  if (!isArenaMember) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[rate-activate] Activation failed:", err);
     return NextResponse.json(
-      { error: "Activation failed", detail: String(err) },
+      { error: "Activation failed" },
       { status: 500 },
     );
   }

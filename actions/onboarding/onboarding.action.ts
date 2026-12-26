@@ -144,7 +144,9 @@ async function markOnboardingComplete(
 export async function checkSlugAvailability(
   slug: string
 ): Promise<{ available: boolean }> {
-  if (!slug || slug.length < 2) {
+  // Signed-in people only, so workspace names cannot be probed from outside.
+  const { userId } = await auth();
+  if (!userId || !slug || slug.length < 2) {
     return { available: false };
   }
 

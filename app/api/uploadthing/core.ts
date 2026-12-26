@@ -4,8 +4,8 @@ import { createUploadthing, type FileRouter } from "uploadthing/next";
 import { UploadThingError } from "uploadthing/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/utils/db";
-import { updateQuotePdfAction } from "@/actions/quote/quotes.action";
-import { saveKycDocumentAction } from "@/actions/documentVault/clientsDocument.action";
+import { attachQuotePdf } from "@/lib/quotes/attachPdf.server";
+import { saveClientKycDocument } from "@/lib/documentVault/saveClientDocument.server";
 import { resolveKycNumber } from "@/lib/kyc/idNumbers";
 import { encryptAadhaar } from "@/lib/kyc/aadhaarVault";
 import { revalidatePath } from "next/cache";
@@ -84,7 +84,7 @@ export const ourFileRouter = {
         metadata.quoteId,
       );
 
-      await updateQuotePdfAction({
+      await attachQuotePdf({
         quoteId: metadata.quoteId,
         orgId: metadata.orgId, // pass directly — no session lookup needed
         pdfUrl: file.ufsUrl,
@@ -143,8 +143,7 @@ export const ourFileRouter = {
         metadata.docType,
       );
 
-      await saveKycDocumentAction({
-        orgId: metadata.orgId, // pass directly
+      await saveClientKycDocument(metadata.orgId, {
         clientId: metadata.clientId,
         docType: metadata.docType as any,
         label: metadata.label,
@@ -169,7 +168,16 @@ export const ourFileRouter = {
       maxFileSize: "64MB",
       maxFileCount: 1,
     },
-  }).onUploadComplete(async ({ file }) => {
+  })
+    // Rate sheets become every customer's prices, so staff only.
+    .middleware(async () => {
+      const { userId, orgId } = await auth();
+      if (!userId || orgId !== process.env.ARENA_ORG_ID) {
+        throw new UploadThingError("Only Arena staff can upload rate sheets.");
+      }
+      return { uploadedBy: userId };
+    })
+    .onUploadComplete(async ({ file }) => {
     return {
       url: file.url,
       name: file.name,
