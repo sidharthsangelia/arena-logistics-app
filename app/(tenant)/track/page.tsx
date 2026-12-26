@@ -9,6 +9,13 @@ export const metadata: Metadata = { title: "Track shipment" };
  * tenant resolves Arena shipment numbers within their own org, and carrier AWBs
  * openly. See actions/tracking/tracking.actions.ts.
  */
-export default function TrackPage() {
-  return <TrackShipmentView />;
+export default async function TrackPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  // ?q=ARN... opens on that shipment: the shipment page's Track button.
+  const q = (await searchParams).q;
+  const initialQuery = typeof q === "string" ? q.trim().slice(0, 50) : "";
+  return <TrackShipmentView key={initialQuery} initialQuery={initialQuery} />;
 }

@@ -12,7 +12,7 @@
  * is decided server-side; this component only renders the answer.
  */
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   MapPin, Package, CheckCircle2, AlertCircle, Truck,
   ArrowRight, Loader2, RotateCcw, Box, Navigation,
@@ -36,12 +36,16 @@ import type {
 import {
   META_FIELDS,
   StageTrack,
+  TRACK_BUTTON_V2,
+  TRACK_INPUT_V2,
   TRACK_PAGE,
   TRACK_SEARCH_PLACEHOLDER,
   TRACKING_FOOTER,
   TrackEmptyState,
   TrackHeader,
 } from "./trackParts";
+import { CopyIcon } from "@/components/booking/CopyButton";
+import { TrackEmptyStateV2, TrackResultV2, TrackResultV2Skeleton } from "./TrackResultV2";
 
 // ─── Event type configuration ─────────────────────────────────────────────────
 // Color is used only in two places: (1) the status badge on the hero card,
@@ -226,8 +230,9 @@ function ShipmentHeroCard({ result }: { result: CanonicalTrackResult }) {
                 ? "Shipment Number"
                 : "Airway Bill"}
             </p>
-            <p className="text-2xl font-bold font-mono tracking-wider">
+            <p className="flex items-center gap-1 text-2xl font-bold font-mono tracking-wider">
               {shipmentInfo.awb}
+              <CopyIcon value={shipmentInfo.awb} label="Tracking number" />
             </p>
             <p className="text-sm text-muted-foreground">
               {shipmentInfo.service ?? "—"}
@@ -407,7 +412,7 @@ function EventRow({ event, isLatest, isLast, showLeg }: EventRowProps) {
           {/* Which leg this came from. Only shown when the timeline actually
               mixes legs, so a single-carrier shipment gains no clutter. */}
           {showLeg && event.legLabel && (
-            <span className="text-[10px] font-medium text-muted-foreground border rounded px-1.5 py-0.5 whitespace-nowrap">
+            <span className="text-[10px] v2:text-xs font-medium text-muted-foreground border rounded px-1.5 py-0.5 whitespace-nowrap">
               {event.legLabel}
             </span>
           )}
@@ -622,8 +627,8 @@ function ResultSkeleton() {
 
 // ─── TrackShipmentView ───────────────────────────────────────────────────────
 
-export function TrackShipmentView() {
-  const [awb, setAwb]           = useState("");
+export function TrackShipmentView({ initialQuery = "" }: { initialQuery?: string } = {}) {
+  const [awb, setAwb]           = useState(initialQuery);
   const [result, setResult]     = useState<CanonicalTrackResult | null>(null);
   const [error, setError]       = useState<string | null>(null);
   const [isPending, start]      = useTransition();
@@ -650,6 +655,16 @@ export function TrackShipmentView() {
     });
   }
 
+  // Opened with ?q= (the shipment page's Track button): search once on
+  // arrival. The ref keeps React's dev double-mount from asking twice.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!initialQuery || autoRan.current) return;
+    autoRan.current = true;
+    handleTrack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function handleReset() {
     setAwb("");
     setResult(null);
@@ -675,7 +690,7 @@ export function TrackShipmentView() {
             onChange={(e) => setAwb(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleTrack()}
             placeholder={TRACK_SEARCH_PLACEHOLDER}
-            className="pl-9 font-mono"
+            className={cn("pl-9 font-mono", TRACK_INPUT_V2)}
             disabled={isPending}
             aria-label="Shipment number or AWB"
           />
@@ -683,7 +698,7 @@ export function TrackShipmentView() {
         <Button
           onClick={handleTrack}
           disabled={isPending || !awb.trim()}
-          className="shrink-0"
+          className={cn("shrink-0", TRACK_BUTTON_V2)}
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -700,6 +715,7 @@ export function TrackShipmentView() {
             size="icon"
             onClick={handleReset}
             aria-label="Clear search"
+            className="v2:size-11"
           >
             <RotateCcw className="h-4 w-4" />
           </Button>
@@ -707,11 +723,28 @@ export function TrackShipmentView() {
       </div>
 
       {/* ── Loading ──────────────────────────────────────────────────── */}
-      {isPending && <ResultSkeleton />}
+      {isPending && (
+        <>
+          <div className="v2:hidden"><ResultSkeleton /></div>
+          <div className="hidden v2:block"><TrackResultV2Skeleton /></div>
+        </>
+      )}
 
       {/* ── Error ────────────────────────────────────────────────────── */}
       {hasError && (
-        <Card className="border-destructive/40">
+        <div
+          role="alert"
+          className="hidden rounded-xl bg-tone-danger/5 p-5 ring-1 ring-tone-danger/25 v2:block"
+        >
+          <p className="text-heading text-tone-danger-foreground">We could not find that shipment</p>
+          <p className="mt-1 text-body text-muted-foreground">{error}</p>
+          <p className="mt-2 text-meta text-muted-foreground">
+            Check the number for typos. A new airway bill can take a few hours to show its first scan.
+          </p>
+        </div>
+      )}
+      {hasError && (
+        <Card className="border-destructive/40 v2:hidden">
           <CardContent className="pt-5 pb-5">
             <div className="flex items-start gap-3">
               <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
@@ -727,11 +760,21 @@ export function TrackShipmentView() {
       )}
 
       {/* ── Empty state ───────────────────────────────────────────────── */}
-      {isEmpty && <TrackEmptyState />}
+      {isEmpty && (
+        <>
+          <div className="v2:hidden"><TrackEmptyState /></div>
+          <div className="hidden v2:block"><TrackEmptyStateV2 /></div>
+        </>
+      )}
 
       {/* ── Result ───────────────────────────────────────────────────── */}
       {hasResult && (
-        <div className="space-y-4">
+        <div className="hidden v2:block">
+          <TrackResultV2 result={result} />
+        </div>
+      )}
+      {hasResult && (
+        <div className="space-y-4 v2:hidden">
           {/* Hero card: AWB, status badge, 5-stage progress, metadata, latest update */}
           <ShipmentHeroCard result={result} />
 

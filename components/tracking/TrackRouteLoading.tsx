@@ -3,7 +3,10 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { TRACK_PAGE, TrackEmptyState, TrackHeader } from "./trackParts";
+import { cn } from "@/lib/utils";
+
+import { TrackEmptyStateV2 } from "./TrackResultV2";
+import { TRACK_BUTTON_V2, TRACK_INPUT_V2, TRACK_PAGE, TrackEmptyState, TrackHeader } from "./trackParts";
 
 /**
  * Route-level fallback for /track and /arena-dashboard/track. Tracking reads
@@ -21,14 +24,15 @@ export function TrackRouteLoading() {
       <TrackHeader />
 
       <div className="flex gap-2 mb-6">
-        <Skeleton className="h-8 flex-1 rounded-lg" />
-        <Button disabled tabIndex={-1} aria-hidden className="shrink-0">
+        <Skeleton className={cn("h-8 flex-1 rounded-lg", TRACK_INPUT_V2)} />
+        <Button disabled tabIndex={-1} aria-hidden className={cn("shrink-0", TRACK_BUTTON_V2)}>
           Track
           <ArrowRight className="ml-1.5 h-4 w-4" />
         </Button>
       </div>
 
-      <TrackEmptyState />
+      <div className="v2:hidden"><TrackEmptyState /></div>
+      <div className="hidden v2:block"><TrackEmptyStateV2 /></div>
     </div>
   );
 }
