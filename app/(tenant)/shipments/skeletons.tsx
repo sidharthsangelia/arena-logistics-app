@@ -1,4 +1,10 @@
-import { AlertCircle, Clock, Package, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, Clock, Package, Plus, TrendingUp } from "lucide-react";
+
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { ShipmentViewTabs } from "@/components/shipments/ShipmentViewTabs";
 
 import StatCard, { StatCardValueSkeleton } from "@/components/StatCard";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,4 +71,45 @@ export function ShipmentsTableFallback() {
       pageSizeOptions={PAGE_SIZE_OPTIONS}
     />
   );
+}
+
+// ---------------------------------------------------------------------------
+// New look (UI_V2, docs/uiUxReview.md 7.4): one header, view tabs with counts
+// in place of the stat cards, then the table. Shared by page.tsx and
+// loading.tsx so the loaded page and its skeleton are the same frame.
+// ---------------------------------------------------------------------------
+
+export function ShipmentsLayoutV2({
+  tabs,
+  table,
+}: {
+  tabs: React.ReactNode;
+  table: React.ReactNode;
+}) {
+  return (
+    // The table fills 1440px exactly at 24px side padding, so this page keeps
+    // the old padding rather than the container's 32px.
+    <PageContainer width="wide" className="max-w-screen-2xl space-y-6 lg:px-6">
+      <PageHeader
+        title="Shipments"
+        description="Every shipment your team has booked, newest first."
+        actions={
+          <Button asChild className="h-10">
+            <Link href="/book">
+              <Plus />
+              Book shipment
+            </Link>
+          </Button>
+        }
+      />
+      <div className="space-y-4">
+        {tabs}
+        {table}
+      </div>
+    </PageContainer>
+  );
+}
+
+export function ShipmentViewTabsSkeleton() {
+  return <ShipmentViewTabs />;
 }

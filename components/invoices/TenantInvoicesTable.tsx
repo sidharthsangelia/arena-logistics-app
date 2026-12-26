@@ -29,6 +29,8 @@ import { formatDate, formatMoney } from "@/utils/format";
 import {
   DEFAULT_INVOICE_PAGE_SIZE,
   INVOICE_KIND_FILTERS,
+  INVOICE_STATUS_CONFIG,
+  type InvoiceViewStatus,
   invoiceDownloadHref,
   type InvoiceFeedPage,
   type InvoiceFeedRow,
@@ -38,6 +40,9 @@ import {
 } from "@/lib/invoices/config";
 
 import { InvoiceViewStatusBadge } from "./InvoiceStatusBadge";
+import { StatusPill } from "@/components/ui/status-pill";
+import { CopyIcon } from "@/components/booking/CopyButton";
+import type { Tone } from "@/lib/ui/tone";
 import { InvoiceSummaryCards } from "./InvoiceSummaryCards";
 import { InvoiceEmptyState, InvoiceToolbar } from "./InvoiceToolbar";
 import { useInvoiceFeedQuery } from "./useInvoiceFeedQuery";
@@ -179,7 +184,7 @@ function InvoicesPanel({ view: t }: { view: InvoiceFeedView }) {
               </span>
             )
           ) : (
-            <span className="text-muted-foreground/60">—</span>
+            <span className="text-muted-foreground/60">None</span>
           ),
         meta: { skeleton: <Skeleton className="h-5 w-24" /> },
       },
@@ -217,7 +222,7 @@ function InvoicesPanel({ view: t }: { view: InvoiceFeedView }) {
               {formatDate(row.original.dueDate)}
             </span>
           ) : (
-            <span className="text-muted-foreground/60">—</span>
+            <span className="text-muted-foreground/60">None</span>
           ),
         meta: { skeleton: <Skeleton className="h-5 w-24" /> },
       },
@@ -225,7 +230,7 @@ function InvoicesPanel({ view: t }: { view: InvoiceFeedView }) {
         accessorKey: "status",
         enableSorting: false,
         header: () => <span className="text-xs">Status</span>,
-        cell: ({ row }) => <InvoiceViewStatusBadge view={row.original.status} />,
+        cell: ({ row }) => <InvoiceStatusCell view={row.original.status} />,
         meta: { skeleton: <Skeleton className="h-5 w-20 rounded-full" /> },
       },
       {
@@ -297,6 +302,27 @@ function InvoicesPanel({ view: t }: { view: InvoiceFeedView }) {
 // Cells
 // ---------------------------------------------------------------------------
 
+const STATUS_TONE: Record<InvoiceViewStatus, Tone> = {
+  UNPAID: "warning",
+  OVERDUE: "danger",
+  PAID: "success",
+  CANCELLED: "neutral",
+};
+
+/** Pill today; dot and label in the new look, like every other list. */
+function InvoiceStatusCell({ view }: { view: InvoiceViewStatus }) {
+  return (
+    <>
+      <InvoiceViewStatusBadge view={view} className="v2:hidden" />
+      <StatusPill
+        className="hidden v2:inline-flex"
+        tone={STATUS_TONE[view]}
+        label={INVOICE_STATUS_CONFIG[view].label}
+      />
+    </>
+  );
+}
+
 /**
  * The invoice number IS the link to the document, opened in a new tab so the
  * list you were reading is still there behind it.
@@ -316,6 +342,7 @@ function InvoiceNumberCell({ row }: { row: InvoiceFeedRow }) {
   }
 
   return (
+    <span className="group/ref inline-flex items-center gap-0.5">
     <a
       href={row.fileUrl}
       target="_blank"
@@ -329,6 +356,14 @@ function InvoiceNumberCell({ row }: { row: InvoiceFeedRow }) {
       />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
+    {row.invoiceNumber && (
+      <CopyIcon
+        value={row.invoiceNumber}
+        label="Invoice number"
+        className="-my-1 opacity-0 group-hover/ref:opacity-100 focus-visible:opacity-100"
+      />
+    )}
+    </span>
   );
 }
 
@@ -372,7 +407,7 @@ function KindTag({ row }: { row: InvoiceFeedRow }) {
       <TooltipTrigger asChild>
         <Badge
           variant="outline"
-          className="gap-1 whitespace-nowrap font-medium text-muted-foreground"
+          className="gap-1 whitespace-nowrap font-medium text-muted-foreground v2:border-transparent v2:px-0 v2:text-label v2:font-normal"
         >
           <Icon className="h-3 w-3" aria-hidden />
           {cfg.label}
@@ -481,7 +516,7 @@ function KindSwitch({
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors",
               selected
-                ? "bg-muted text-foreground"
+                ? "bg-muted text-foreground v2:bg-primary-soft v2:text-primary-soft-foreground"
                 : "text-muted-foreground hover:text-foreground",
               disabled && "cursor-default",
             )}

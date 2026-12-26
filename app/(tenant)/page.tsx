@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, cache } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 
 import type { ShipmentStatus, QuoteStatus, WalletTxnType } from "@/generated/prisma";
 
@@ -64,7 +65,9 @@ import {
   getQuotesSummary,
   getRecentShipments,
   getRecentWalletActivity,
+  getOnTheWayShipments,
   getShipmentStats,
+  ON_THE_WAY_LIMIT,
   RECENT_QUOTES_LIMIT,
   RECENT_SHIPMENTS_LIMIT,
   RECENT_WALLET_TXNS_LIMIT,
@@ -82,6 +85,27 @@ import {
   RewardsValueSkeleton,
   WalletActivityBodySkeleton,
 } from "./_dashboard/parts";
+import {
+  BalanceSkeleton,
+  DashboardLayoutV2,
+  GlanceValueSkeleton,
+  MetaSkeleton,
+  NeedsYouSkeleton,
+  OnTheWaySkeleton,
+} from "./_dashboard/v2";
+import {
+  GlanceBalance,
+  GlanceCount,
+  GlanceTotalSub,
+  GlanceRewardsSub,
+  GlanceRewardsValue,
+  NeedsYouBody,
+  NeedsYouMeta,
+  OnTheWayBody,
+  
+} from "./_dashboard/v2Sections";
+import { uiV2Enabled } from "@/lib/ui/themeFlag";
+import { partOfDayIst } from "@/lib/ui/relativeTime";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -454,10 +478,10 @@ async function WalletActivityBody({ txns }: { txns: WalletActivityPromise }) {
         return (
           <div key={txn.id}>
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-1 items-center gap-2 min-w-0">
                 <div
                   className={`h-7 w-7 rounded-md border flex items-center justify-center shrink-0 ${
-                    isCredit ? "text-emerald-600" : "text-muted-foreground"
+                    isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
                   }`}
                 >
                   {isCredit ? (
@@ -466,10 +490,10 @@ async function WalletActivityBody({ txns }: { txns: WalletActivityPromise }) {
                     <ArrowDownRight className="h-3.5 w-3.5" />
                   )}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <p className="text-sm font-medium leading-tight truncate cursor-help w-fit">
+                      <p className="text-sm font-medium leading-tight truncate cursor-help max-w-full w-fit">
                         {meta.label}
                       </p>
                     </TooltipTrigger>
@@ -484,7 +508,7 @@ async function WalletActivityBody({ txns }: { txns: WalletActivityPromise }) {
               </div>
               <span
                 className={`text-sm tabular-nums font-medium shrink-0 ${
-                  isCredit ? "text-emerald-600" : ""
+                  isCredit ? "text-emerald-600 dark:text-emerald-400" : ""
                 }`}
               >
                 {isCredit ? "+" : "-"}
@@ -793,6 +817,18 @@ export default async function DashboardOverviewPage() {
   // No matching Org row yet — send them through onboarding rather than 404.
   if (!org) redirect("/onboarding");
 
+  // The redesigned dashboard (lib/ui/themeFlag.ts).
+  const { userId } = await auth();
+  if (uiV2Enabled()) {
+    return (
+      <DashboardV2
+        orgId={org.id}
+        isBusinessAssociate={org.isBusinessAssociate}
+        clerkUserId={userId}
+      />
+    );
+  }
+
   // Each started once and shared by the pieces that read it.
   const stats = getShipmentStats(org.id);
   const shipments = getRecentShipments(org.id);
@@ -916,3 +952,136 @@ export default async function DashboardOverviewPage() {
     />
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Redesigned dashboard (theme-v2, docs/uiUxReview.md 7.1). Same streaming model
+// as the current one: every slot is its own Suspense boundary, and the skeletons
+// are the ones (tenant)/loading.tsx draws, so nothing moves when data lands.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function DashboardV2({
+  orgId,
+  isBusinessAssociate,
+  clerkUserId,
+}: {
+  orgId: string;
+  isBusinessAssociate: boolean;
+  clerkUserId: string | null;
+}) {
+  const stats = getShipmentStats(orgId);
+  const onTheWay = getOnTheWayShipments(orgId);
+  const txns = getRecentWalletActivity(orgId);
+  const quotes = isBusinessAssociate ? getQuotesSummary(orgId) : null;
+
+  return (
+    <DashboardLayoutV2
+      greeting={`Good ${partOfDayIst()}`}
+      greetingName={
+        <Suspense fallback={<GreetingNameSkeleton />}>
+          <GreetingName />
+        </Suspense>
+      }
+      checklist={
+        <Suspense fallback={null}>
+          <OnboardingChecklistSection />
+        </Suspense>
+      }
+      needsYou={{
+        meta: (
+          <Suspense fallback={<MetaSkeleton w="w-12" />}>
+            <NeedsYouMeta orgId={orgId} clerkUserId={clerkUserId} />
+          </Suspense>
+        ),
+        body: (
+          <Suspense fallback={<NeedsYouSkeleton />}>
+            <NeedsYouBody orgId={orgId} clerkUserId={clerkUserId} />
+          </Suspense>
+        ),
+      }}
+      onTheWay={{
+        body: (
+          <Suspense fallback={<OnTheWaySkeleton rows={ON_THE_WAY_LIMIT} />}>
+            <OnTheWayBody shipments={onTheWay} />
+          </Suspense>
+        ),
+      }}
+      glance={{
+        balance: (
+          <Suspense fallback={<BalanceSkeleton />}>
+            <GlanceBalance orgId={orgId} />
+          </Suspense>
+        ),
+        onTheWay: (
+          <Suspense fallback={<GlanceValueSkeleton />}>
+            <GlanceCount value={stats.then((s) => s.activeCount)} />
+          </Suspense>
+        ),
+        delivered: (
+          <Suspense fallback={<GlanceValueSkeleton />}>
+            <GlanceCount value={stats.then((s) => s.deliveredThisMonth)} />
+          </Suspense>
+        ),
+        total: (
+          <Suspense fallback={<MetaSkeleton w="w-28" />}>
+            <GlanceTotalSub value={stats.then((s) => s.totalCount)} />
+          </Suspense>
+        ),
+        rewards: rewardsEnabled()
+          ? {
+              value: (
+                <Suspense fallback={<GlanceValueSkeleton w="w-20" />}>
+                  <GlanceRewardsValue />
+                </Suspense>
+              ),
+              sub: (
+                <Suspense fallback={<MetaSkeleton w="w-44" />}>
+                  <GlanceRewardsSub />
+                </Suspense>
+              ),
+            }
+          : undefined,
+      }}
+      walletActivity={{
+        description: (
+          <Suspense fallback={<MetaSkeleton w="w-24" />}>
+            <WalletActivityMeta txns={txns} />
+          </Suspense>
+        ),
+        body: (
+          <Suspense fallback={<WalletActivityBodySkeleton rows={RECENT_WALLET_TXNS_LIMIT} />}>
+            <WalletActivityBody txns={txns} />
+          </Suspense>
+        ),
+      }}
+      quotes={
+        quotes
+          ? {
+              description: (
+                <Suspense fallback={<MetaSkeleton w="w-20" />}>
+                  <QuotesMeta summary={quotes} />
+                </Suspense>
+              ),
+              body: (
+                <Suspense fallback={<QuotesBodySkeleton rows={RECENT_QUOTES_LIMIT} />}>
+                  <QuotesBody summary={quotes} />
+                </Suspense>
+              ),
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+// Plain meta text for the redesigned section headers, which sit inline beside
+// the title rather than under it as a card description.
+async function WalletActivityMeta({ txns }: { txns: WalletActivityPromise }) {
+  const n = (await txns).length;
+  return <>{n === 0 ? "No transactions yet" : `Last ${n}`}</>;
+}
+
+async function QuotesMeta({ summary }: { summary: QuotesSummaryPromise }) {
+  const { openCount } = await summary;
+  return <>{openCount} open</>;
+}
+

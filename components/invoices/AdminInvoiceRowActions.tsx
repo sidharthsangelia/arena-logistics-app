@@ -156,7 +156,7 @@ export function AdminInvoiceRowActions({
 
           <DropdownMenuItem
             onClick={() => setConfirmDelete(true)}
-            className="text-red-600 focus:text-red-600"
+            className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400"
           >
             <Trash2 className="mr-2 h-4 w-4" />
             Delete

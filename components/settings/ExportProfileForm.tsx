@@ -26,6 +26,7 @@
 import * as React from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -123,8 +124,10 @@ export function ExportProfileForm({
     setSaving(false);
     if (!result.ok) {
       setError(result.error);
+      toast.error("Export details not saved", { description: result.error });
       return;
     }
+    toast.success("Export details saved", { description: "International bookings use them from now on." });
     onSaved?.();
   };
 

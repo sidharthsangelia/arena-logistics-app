@@ -16,6 +16,7 @@ function fmtDate(d: Date) {
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
+    timeZone: "Asia/Kolkata",
   }).format(d);
 }
 

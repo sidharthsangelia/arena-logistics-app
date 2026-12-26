@@ -28,7 +28,7 @@ export async function SetupChecklist() {
       {steps.map((step, i) => (
         <li key={step.key} className="flex h-14 items-center gap-3 px-4">
           {step.done ? (
-            <CheckCircle2 className="size-5 shrink-0 text-emerald-600" aria-label="Done" />
+            <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Done" />
           ) : (
             <Circle className="size-5 shrink-0 text-muted-foreground" aria-label="Not done yet" />
           )}

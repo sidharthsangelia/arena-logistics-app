@@ -9,7 +9,10 @@ import {
   Trash2,
   MapPin,
   Loader2,
+  Search,
+  Send,
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -36,6 +39,7 @@ import { cn } from "@/lib/utils";
 import type { AddressKind } from "@/generated/prisma";
 import type { AddressSummary, Party } from "@/types/booking";
 import { listAddresses, deleteAddress, setDefaultAddress } from "@/actions/book/addresses";
+import { useStartBooking } from "@/components/booking/useStartBooking";
 import { AddressFormSheet } from "./AddressFormSheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -75,11 +79,19 @@ export function AddressBookManager({ party: partyProp }: Props) {
   const [addresses, setAddresses] = useState<AddressSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AddressKind | "ALL">("ALL");
+  const [query, setQuery] = useState("");
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<AddressSummary | null>(null);
   const [toDelete, setToDelete] = useState<AddressSummary | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Ship to this address (docs/uiUxReview.md 7.11): a new booking with this
+  // entry as the receiver. Pickup and billing entries are not receivers.
+  const booking = useStartBooking();
+  const shipFor = (a: AddressSummary) =>
+    a.kind === "PICKUP" || a.kind === "BILLING"
+      ? undefined
+      : () => booking.start({ kind: "address", addressId: a.id }, a.id);
 
   /**
    * The caller builds `party` inline, so the prop is a new object on every
@@ -122,10 +134,14 @@ export function AddressBookManager({ party: partyProp }: Props) {
   // from the server, so the section's primary is naturally pinned to the top.
   const sections = useMemo(() => {
     const kinds = filter === "ALL" ? KIND_ORDER : [filter as AddressKind];
+    // Search matches any visible part: label, contact, address, postal code.
+    const q = query.trim().toLowerCase();
+    const matches = (a: AddressSummary) =>
+      !q || [a.label, a.contactName, addressLines(a), a.country].some((v) => v?.toLowerCase().includes(q));
     return kinds
-      .map((k) => ({ kind: k, items: addresses.filter((a) => a.kind === k) }))
+      .map((k) => ({ kind: k, items: addresses.filter((a) => a.kind === k && matches(a)) }))
       .filter((s) => s.items.length > 0);
-  }, [addresses, filter]);
+  }, [addresses, filter, query]);
 
   const totalVisible = useMemo(
     () => sections.reduce((n, s) => n + s.items.length, 0),
@@ -179,9 +195,9 @@ export function AddressBookManager({ party: partyProp }: Props) {
               type="button"
               onClick={() => setFilter(f.value)}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs transition-colors",
+                "rounded-full border px-3 py-1 text-xs transition-colors v2:text-label v2:font-normal",
                 filter === f.value
-                  ? "border-primary bg-primary/5 text-foreground"
+                  ? "border-primary bg-primary/5 text-foreground v2:border-transparent v2:bg-primary-soft v2:text-primary-soft-foreground"
                   : "text-muted-foreground hover:bg-muted",
               )}
             >
@@ -189,21 +205,40 @@ export function AddressBookManager({ party: partyProp }: Props) {
             </button>
           ))}
         </div>
-        <Button size="sm" onClick={openAdd}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          Add address
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search addresses"
+              aria-label="Search addresses"
+              className="h-8 w-56 pl-8 text-sm v2:h-9"
+            />
+          </div>
+          <Button size="sm" onClick={openAdd} className="v2:h-9">
+            <Plus className="mr-1.5 h-4 w-4" />
+            Add address
+          </Button>
+        </div>
       </div>
 
       {/* List */}
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[0, 1].map((i) => (
-            <Skeleton key={i} className="h-28 rounded-lg border" />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 v2:hidden">
+            {[0, 1].map((i) => (
+              <Skeleton key={i} className="h-28 rounded-lg border" />
+            ))}
+          </div>
+          <AddressListV2Skeleton />
+        </>
+      ) : totalVisible === 0 && query.trim() ? (
+        <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground v2:rounded-xl">
+          No saved address matches &ldquo;{query.trim()}&rdquo;.
+        </p>
       ) : totalVisible === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-12 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-12 text-center v2:rounded-xl v2:bg-card">
           <MapPin className="h-6 w-6 text-muted-foreground" />
           <p className="text-sm font-medium">
             {filter === "ALL" ? "No saved addresses yet" : `No ${KIND_LABEL[filter].toLowerCase()} addresses yet`}
@@ -222,20 +257,35 @@ export function AddressBookManager({ party: partyProp }: Props) {
           {sections.map((section) => (
             <div key={section.kind} className="space-y-2.5">
               <div className="flex items-baseline gap-2">
-                <h3 className="text-sm font-semibold">{KIND_LABEL[section.kind]}</h3>
-                <span className="text-xs text-muted-foreground">
+                <h3 className="text-sm font-semibold v2:text-heading">{KIND_LABEL[section.kind]}</h3>
+                <span className="text-xs text-muted-foreground v2:text-meta">
                   {KIND_BLURB[section.kind]}
                 </span>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              {/* New look: one list per kind, a row per address. */}
+              <ul className="hidden divide-y divide-border overflow-hidden rounded-xl bg-card shadow-raised ring-1 ring-border v2:block">
+                {section.items.map((a) => (
+                  <AddressRowV2
+                    key={a.id}
+                    address={a}
+                    busy={busyId === a.id || booking.pendingKey === a.id}
+                    onEdit={() => openEdit(a)}
+                    onSetDefault={() => handleSetDefault(a)}
+                    onDelete={() => setToDelete(a)}
+                    onShip={shipFor(a)}
+                  />
+                ))}
+              </ul>
+              <div className="grid gap-3 sm:grid-cols-2 v2:hidden">
                 {section.items.map((a) => (
                   <AddressCard
                     key={a.id}
                     address={a}
-                    busy={busyId === a.id}
+                    busy={busyId === a.id || booking.pendingKey === a.id}
                     onEdit={() => openEdit(a)}
                     onSetDefault={() => handleSetDefault(a)}
                     onDelete={() => setToDelete(a)}
+                    onShip={shipFor(a)}
                   />
                 ))}
               </div>
@@ -243,6 +293,8 @@ export function AddressBookManager({ party: partyProp }: Props) {
           ))}
         </div>
       )}
+
+      {booking.dialog}
 
       <AddressFormSheet
         open={sheetOpen}
@@ -283,9 +335,85 @@ interface AddressCardProps {
   onEdit: () => void;
   onSetDefault: () => void;
   onDelete: () => void;
+  /** Start a booking to this address. Absent for pickup and billing entries. */
+  onShip?: () => void;
 }
 
-function AddressCard({ address: a, busy, onEdit, onSetDefault, onDelete }: AddressCardProps) {
+/** The edit / primary / delete menu, shared by the card and the row. */
+function AddressMenu({ address: a, busy, onEdit, onSetDefault, onDelete, onShip }: AddressCardProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0 text-muted-foreground"
+          aria-label={`Actions for ${a.label || a.contactName || "this address"}`}
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {onShip && (
+          <>
+            <DropdownMenuItem onClick={onShip}>
+              <Send className="mr-2 h-3.5 w-3.5" />
+              Ship to this address
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem onClick={onEdit}>
+          <Pencil className="mr-2 h-3.5 w-3.5" />
+          Edit
+        </DropdownMenuItem>
+        {!a.isDefault && (
+          <DropdownMenuItem onClick={onSetDefault}>
+            <Star className="mr-2 h-3.5 w-3.5" />
+            Set as primary
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>
+          <Trash2 className="mr-2 h-3.5 w-3.5" />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function AddressRowV2(props: AddressCardProps) {
+  const { address: a, busy, onEdit } = props;
+  return (
+    <li
+      className={cn(
+        "grid grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-center gap-4 px-5 py-3 transition-colors hover:bg-muted/40",
+        busy && "opacity-60",
+      )}
+    >
+      <button type="button" onClick={onEdit} className="min-w-0 text-left">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-label text-foreground">{a.label || a.contactName || "Saved address"}</span>
+          {a.isDefault && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-2 text-meta leading-5 text-primary-soft-foreground">
+              <Star className="size-3" aria-hidden />
+              Primary
+            </span>
+          )}
+        </span>
+        {a.contactName && a.label && <span className="block truncate text-meta text-muted-foreground">{a.contactName}</span>}
+      </button>
+      <p className="line-clamp-2 text-body text-muted-foreground">
+        {addressLines(a)}
+        {a.country && <span className="text-subtle-foreground"> · {a.country}</span>}
+      </p>
+      <AddressMenu {...props} />
+    </li>
+  );
+}
+
+function AddressCard({ address: a, busy, onEdit, onSetDefault, onDelete, onShip }: AddressCardProps) {
   return (
     <div
       className={cn(
@@ -321,7 +449,16 @@ function AddressCard({ address: a, busy, onEdit, onSetDefault, onDelete }: Addre
               )}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuContent align="end" className="w-52">
+            {onShip && (
+              <>
+                <DropdownMenuItem onClick={onShip}>
+                  <Send className="mr-2 h-3.5 w-3.5" />
+                  Ship to this address
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuItem onClick={onEdit}>
               <Pencil className="mr-2 h-3.5 w-3.5" />
               Edit
@@ -349,6 +486,24 @@ function AddressCard({ address: a, busy, onEdit, onSetDefault, onDelete }: Addre
         {addressLines(a)}
       </p>
       <p className="text-xs text-muted-foreground">{a.country}</p>
+    </div>
+  );
+}
+
+/** The new look's list while addresses load: rows as tall as real ones. */
+export function AddressListV2Skeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="hidden space-y-2.5 v2:block">
+      <Skeleton className="h-5 w-28" />
+      <div className="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-raised ring-1 ring-border">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="grid h-15 grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-center gap-4 px-5">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="size-7 rounded-md" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

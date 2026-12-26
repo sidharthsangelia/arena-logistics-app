@@ -26,6 +26,7 @@ export async function getWalletTransactionsAction(
     where: { walletId: wallet.id, createdAt: { gte: since } },
     orderBy: { createdAt: "desc" },
     take: MAX_ROWS,
+    include: { shipment: { select: { shipmentNumber: true } } },
   });
 
   return {
@@ -37,6 +38,7 @@ export async function getWalletTransactionsAction(
       amount: t.amount.toString(),
       balanceAfter: t.balanceAfter?.toString() ?? null,
       shipmentId: t.shipmentId,
+      shipmentNumber: t.shipment?.shipmentNumber ?? null,
       createdAt: t.createdAt.toISOString(),
       notes: t.notes,
     })),

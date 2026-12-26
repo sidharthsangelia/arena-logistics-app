@@ -143,7 +143,7 @@ function EditInvoiceForm({
             className="h-9"
           />
           {errors.invoiceNumber && (
-            <p className="text-xs text-red-600">{errors.invoiceNumber}</p>
+            <p className="text-xs text-red-600 dark:text-red-400">{errors.invoiceNumber}</p>
           )}
         </div>
 
@@ -174,7 +174,7 @@ function EditInvoiceForm({
             />
           </div>
           {errors.amount && (
-            <p className="text-xs text-red-600">{errors.amount}</p>
+            <p className="text-xs text-red-600 dark:text-red-400">{errors.amount}</p>
           )}
         </div>
 
@@ -189,7 +189,7 @@ function EditInvoiceForm({
               className="h-9"
             />
             {errors.issueDate && (
-              <p className="text-xs text-red-600">{errors.issueDate}</p>
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.issueDate}</p>
             )}
           </div>
           <div className="space-y-1.5">
@@ -203,7 +203,7 @@ function EditInvoiceForm({
               className="h-9"
             />
             {errors.dueDate && (
-              <p className="text-xs text-red-600">{errors.dueDate}</p>
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate}</p>
             )}
           </div>
         </div>

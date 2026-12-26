@@ -16,6 +16,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { CountUp } from "@/components/rewards/CountUp";
 import { refreshWalletBalanceAction } from "@/actions/wallet/refreshWalletBalance.action";
 import { onWalletChanged } from "@/utils/wallet/events";
 import { resolveLowBalanceThreshold } from "@/utils/wallet/config";
@@ -48,7 +49,9 @@ export function WalletBalanceChip({
   // Latest on-screen value, read from inside the async refresh without making it
   // a dependency of the memoised callback.
   const currentRef = useRef(current);
-  currentRef.current = current;
+  useEffect(() => {
+    currentRef.current = current;
+  }, [current]);
 
   // Pull the true balance from the DB. `silent` refreshes come from a wallet
   // change the user just triggered elsewhere (a booking, a top-up) — the chip
@@ -85,7 +88,7 @@ export function WalletBalanceChip({
         className={cn(
           "flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2",
           isLow
-            ? "border-amber-200 bg-amber-50 text-amber-900"
+            ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
             : "border-border bg-muted/40 text-foreground",
         )}
       >
@@ -98,7 +101,7 @@ export function WalletBalanceChip({
               <Wallet
                 className={cn(
                   "h-3.5 w-3.5 shrink-0",
-                  isLow ? "text-amber-600" : "text-muted-foreground",
+                  isLow ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
                 )}
               />
               <span
@@ -107,7 +110,12 @@ export function WalletBalanceChip({
                   pending && "opacity-50",
                 )}
               >
-                {exists ? formatMoney(current, currency) : "No wallet"}
+                {exists ? (
+                  // Eases to the new balance after a booking or top-up.
+                  <CountUp value={amount} format={(n) => formatMoney(n, currency)} />
+                ) : (
+                  "No wallet"
+                )}
               </span>
             </Link>
           </TooltipTrigger>
@@ -128,7 +136,7 @@ export function WalletBalanceChip({
               className={cn(
                 "rounded p-1 transition-colors disabled:cursor-not-allowed",
                 isLow
-                  ? "text-amber-600 hover:bg-amber-100 hover:text-amber-900"
+                  ? "text-amber-600 hover:bg-amber-100 hover:text-amber-900 dark:text-amber-400 dark:hover:bg-amber-900/40 dark:hover:text-amber-200"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >

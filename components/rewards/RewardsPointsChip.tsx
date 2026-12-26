@@ -140,17 +140,17 @@ export function RewardsPointsChip({
           className={cn(
             "flex h-7 items-center gap-1.5 rounded-md border px-2 text-sm font-medium transition-[background-color,box-shadow,border-color] duration-500",
             "border-border bg-muted/40 text-foreground hover:bg-muted",
-            glow && "border-amber-300 bg-amber-50 shadow-[0_0_0_3px_rgba(251,191,36,0.18)]",
+            glow && "border-amber-300 bg-amber-50 shadow-[0_0_0_3px_rgba(251,191,36,0.18)] dark:border-amber-800 dark:bg-amber-950/40",
           )}
         >
-          <Coins className={cn("h-3.5 w-3.5 shrink-0 transition-colors", glow ? "text-amber-600" : "text-amber-600/80")} />
+          <Coins className={cn("h-3.5 w-3.5 shrink-0 transition-colors", glow ? "text-amber-600 dark:text-amber-400" : "text-amber-600/80 dark:text-amber-400")} />
           <CountUp value={balance.available} format={points} />
         </button>
       </PopoverTrigger>
 
       <PopoverContent align="end" sideOffset={8} className="w-80 p-0">
         <div className="px-4 pt-4 pb-3">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Reward points</p>
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase v2:normal-case v2:tracking-normal">Reward points</p>
           <div className="mt-1 flex items-baseline gap-2">
             <CountUp value={balance.available} format={inr} className="text-2xl font-semibold text-foreground" />
             <span className="text-xs text-muted-foreground">ready to use</span>
@@ -199,8 +199,8 @@ export function RewardsPointsChip({
           </div>
 
           {card?.campaign && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2.5 py-2 text-xs text-amber-900">
-              <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2.5 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
                 {card.campaign.bannerText ?? `${card.campaign.name}: ${card.campaign.multiplier}x points`} until{" "}
                 {shortDay(card.campaign.lastDay)}

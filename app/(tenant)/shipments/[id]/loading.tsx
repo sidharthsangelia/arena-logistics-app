@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { ShipmentHistorySkeleton } from "@/components/tracking/ShipmentHistory";
+import { BookAgainButtonPlaceholder } from "@/components/shipments/BookAgainButton";
 
 import {
   AddressesSkeleton,
@@ -35,7 +36,10 @@ export default function ShipmentDetailLoading() {
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             All shipments
           </Link>
-          <QuickDownloadsSkeleton />
+          <div className="flex items-center gap-2">
+            <BookAgainButtonPlaceholder />
+            <QuickDownloadsSkeleton />
+          </div>
         </div>
 
         <div className="mt-8 space-y-12">

@@ -1,3 +1,4 @@
+import { TrackingActionsSkeleton } from "@/components/shipments/TrackingActions";
 import { ArrowRight, ChevronDown, Info } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,6 +105,8 @@ export function HeaderSkeleton() {
         </div>
       </div>
 
+      <StatusHeroV2Skeleton />
+
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">From</p>
@@ -136,9 +139,50 @@ export function HeaderSkeleton() {
 // The rail's step names are fixed, so the rail is drawn for real with no step
 // reached yet; the loaded rail then fills in up to the current step.
 
+/** The new look's status card in the header; hidden unless the shell is v2. */
+function StatusHeroV2Skeleton() {
+  return (
+    <div className="hidden space-y-6 rounded-xl bg-card p-6 shadow-raised ring-1 ring-border v2:block">
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0 max-w-2xl flex-1">
+          <p className="text-meta text-muted-foreground">Current status</p>
+          <Line h="h-6.5" w="w-36" className="mt-1" />
+          <Line h="h-5.25" w="w-96 max-w-full" className="mt-1" />
+          <Line h="h-4.5" w="w-72 max-w-full" className="mt-3" />
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-meta text-muted-foreground">Tracking number</p>
+          <Line h="h-6" w="w-32" className="mt-1 justify-end" />
+          {/* Almost every shipment past draft has both buttons. */}
+          <TrackingActionsSkeleton className="mt-3" />
+        </div>
+      </div>
+      <JourneyRailSkeleton />
+    </div>
+  );
+}
+
+function JourneyRailSkeleton() {
+  return (
+    <div className="relative">
+      <div className="absolute left-0 right-0 top-2.75 h-px bg-border" />
+      <div className="relative flex justify-between">
+        {JOURNEY_STEPS.map((step) => (
+          <div key={step.label} className="flex min-w-0 flex-col items-center gap-2">
+            <div className="relative z-10 h-5.5 w-5.5 rounded-full bg-background ring-1 ring-inset ring-border" />
+            <span className="max-w-18 text-center text-xs leading-tight text-muted-foreground/50">
+              {step.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function StatusSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 v2:hidden">
       <SectionTitle>Status</SectionTitle>
 
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -149,6 +193,7 @@ export function StatusSkeleton() {
         <div className="shrink-0 text-right">
           <p className="text-xs text-muted-foreground">Tracking number</p>
           <Line h="h-6" w="w-32" className="mt-1 justify-end" />
+          <TrackingActionsSkeleton className="mt-3" />
         </div>
       </div>
 

@@ -3,12 +3,19 @@ import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  QUICK_TOP_UPS,
   WalletActivityCard,
   WalletBalanceCard,
+  WalletBalanceCardV2,
   WalletBalanceSkeleton,
+  WalletBalanceV2Skeleton,
+  WalletHeaderV2,
+  WalletLedgerCardV2,
+  WalletLedgerV2Skeleton,
   WalletPageTabs,
   WalletTransactionsSkeleton,
 } from "@/components/wallet/WalletPageParts";
+import { Money } from "@/components/ui/money";
 import { WALLET_HISTORY_RANGE_DAYS } from "@/lib/wallet/historyRange";
 import { rewardsEnabled } from "@/lib/rewards/flags";
 
@@ -23,10 +30,45 @@ import { rewardsEnabled } from "@/lib/rewards/flags";
  * page takes over. The range starts on 7 days, as the page does.
  */
 export default function WalletLoading() {
+  const rewards = rewardsEnabled();
+  const rangeTabs = (
+    <Tabs value="7" className="pointer-events-none" aria-hidden>
+      <TabsList>
+        {WALLET_HISTORY_RANGE_DAYS.map((d) => (
+          <TabsTrigger key={d} value={String(d)} tabIndex={-1}>
+            {d}d
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
   return (
-    <div className="mx-auto max-w-3xl py-8 space-y-6" aria-busy="true">
+    <div className="mx-auto max-w-3xl v2:max-w-4xl py-8 space-y-6" aria-busy="true">
+      <WalletHeaderV2 rewards={rewards} />
       {/* The page opens on the Wallet tab, so that is the one drawn here. */}
-      {rewardsEnabled() && <WalletPageTabs value="wallet" />}
+      {rewards && <WalletPageTabs value="wallet" />}
+      <WalletBalanceCardV2
+        amount={<WalletBalanceV2Skeleton />}
+        actions={
+          <>
+            <Button variant="ghost" size="icon" tabIndex={-1} aria-hidden className="pointer-events-none size-10">
+              <RefreshCw className="size-4" />
+            </Button>
+            <Button tabIndex={-1} aria-hidden className="pointer-events-none h-10 px-4">
+              <Plus className="size-4" />
+              Add money
+            </Button>
+          </>
+        }
+        quick={QUICK_TOP_UPS.map((amt) => (
+          <Button key={amt} variant="outline" size="sm" tabIndex={-1} aria-hidden className="pointer-events-none h-7 rounded-full px-3 tabular-nums">
+            + <Money amount={amt} />
+          </Button>
+        ))}
+      />
+      <WalletLedgerCardV2 rangeTabs={rangeTabs}>
+        <WalletLedgerV2Skeleton />
+      </WalletLedgerCardV2>
       <WalletBalanceCard
         amount={<WalletBalanceSkeleton />}
         actions={
@@ -42,19 +84,7 @@ export default function WalletLoading() {
         }
       />
 
-      <WalletActivityCard
-        rangeTabs={
-          <Tabs value="7" className="pointer-events-none" aria-hidden>
-            <TabsList>
-              {WALLET_HISTORY_RANGE_DAYS.map((d) => (
-                <TabsTrigger key={d} value={String(d)} tabIndex={-1}>
-                  {d}d
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        }
-      >
+      <WalletActivityCard rangeTabs={rangeTabs}>
         <WalletTransactionsSkeleton />
       </WalletActivityCard>
     </div>

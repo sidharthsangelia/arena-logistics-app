@@ -20,7 +20,7 @@ export function ProfileCompletionBanner() {
   if (organization.publicMetadata?.profileComplete === true) return null;
 
   return (
-    <div className="flex items-center justify-between gap-3 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800">
+    <div className="flex items-center justify-between gap-3 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
       <div className="flex items-center gap-2">
         <AlertCircle className="h-4 w-4 shrink-0" />
         <span>
@@ -34,7 +34,7 @@ export function ProfileCompletionBanner() {
       <button
         onClick={() => { localStorage.setItem(DISMISS_KEY, "1"); setDismissed(true); }}
         aria-label="Dismiss"
-        className="text-amber-600 hover:text-amber-800"
+        className="text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
       >
         <X className="h-4 w-4" />
       </button>

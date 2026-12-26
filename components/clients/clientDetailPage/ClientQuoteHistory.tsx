@@ -54,6 +54,7 @@ function fmtDate(d: Date) {
     day: "2-digit",
     month: "short",
     year: "2-digit",
+    timeZone: "Asia/Kolkata",
   }).format(d);
 }
 

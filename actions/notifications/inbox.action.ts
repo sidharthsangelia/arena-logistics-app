@@ -69,6 +69,8 @@ export async function markAllNotificationsReadAction(): Promise<InboxSnapshot> {
     Sentry.captureException(error, {
       tags: { location: "markAllNotificationsReadAction" },
     });
-    return EMPTY;
+    // Thrown, not swallowed: an empty inbox here would read as "all done". The
+    // bell ignores a failed call and the history page says it did not work.
+    throw new Error("Could not mark notifications as read.");
   }
 }
