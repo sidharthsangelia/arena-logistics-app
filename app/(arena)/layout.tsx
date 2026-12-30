@@ -10,6 +10,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getArenaAuth } from "@/utils/arena-auth";
+import { canSeeLedger } from "@/lib/ledger/access.server";
 import { HeaderBell } from "@/components/notifications/HeaderBell";
 import { NotificationBellSkeleton } from "@/components/notifications/NotificationBell";
 import { HelpHeaderControls } from "@/components/help/HelpHeaderControls";
@@ -32,6 +33,8 @@ export default async function ArenaDashboardLayout({
   // Drives which nav items render. Money routes are admin-only, and the check is
   // repeated on the pages and actions themselves rather than trusted from here.
   const { isArenaAdmin } = await getArenaAuth();
+  // Admin and on the ledger allowlist. No cookie read: the PIN is the page's job.
+  const ledgerVisible = await canSeeLedger();
 
   // console.log("ARENA LAYOUT CHECK:", {
   //   userId,
@@ -45,6 +48,7 @@ export default async function ArenaDashboardLayout({
           variant="arena"
           basePath="/arena-dashboard"
           isArenaAdmin={isArenaAdmin}
+          canSeeLedger={ledgerVisible}
           latestHelpVersion={getLatestVersionFor(
             isArenaAdmin ? "arena-admin" : "arena-ops",
           )}
@@ -71,6 +75,7 @@ export default async function ArenaDashboardLayout({
                 variant="arena"
                 basePath="/arena-dashboard"
                 isArenaAdmin={isArenaAdmin}
+                canSeeLedger={ledgerVisible}
               />
               <Suspense fallback={<NotificationBellSkeleton />}>
                 <HeaderBell />

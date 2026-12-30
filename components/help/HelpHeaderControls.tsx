@@ -46,11 +46,13 @@ export function HelpHeaderControls({
   basePath,
   isBusinessAssociate = false,
   isArenaAdmin = false,
+  canSeeLedger = false,
 }: {
   variant: "tenant" | "arena";
   basePath: string;
   isBusinessAssociate?: boolean;
   isArenaAdmin?: boolean;
+  canSeeLedger?: boolean;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -104,6 +106,7 @@ export function HelpHeaderControls({
         basePath={basePath}
         isBA={isBusinessAssociate}
         isArenaAdmin={isArenaAdmin}
+        canSeeLedger={canSeeLedger}
       />
       <PageHelpSheet open={helpOpen} onOpenChange={setHelpOpen} basePath={basePath} />
     </>
@@ -121,6 +124,7 @@ function SearchPalette({
   basePath,
   isBA,
   isArenaAdmin,
+  canSeeLedger,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -128,6 +132,7 @@ function SearchPalette({
   basePath: string;
   isBA: boolean;
   isArenaAdmin: boolean;
+  canSeeLedger: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -135,10 +140,10 @@ function SearchPalette({
 
   const pages = useMemo(
     () =>
-      visibleNavSections(variant, { isBA, isArenaAdmin }).flatMap((s) =>
+      visibleNavSections(variant, { isBA, isArenaAdmin, canSeeLedger }).flatMap((s) =>
         s.items.map((i) => ({ ...i, full: resolveNavHref(basePath, i.href) })),
       ),
-    [variant, isBA, isArenaAdmin, basePath],
+    [variant, isBA, isArenaAdmin, canSeeLedger, basePath],
   );
 
   const q = query.trim().toLowerCase();

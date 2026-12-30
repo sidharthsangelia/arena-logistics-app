@@ -27,6 +27,9 @@ import { flagStalledCarrierBookings } from "@/lib/inngest/functions/flagStalledC
 import { finaliseRateSweep } from "@/lib/inngest/functions/finaliseRateSweep";
 import { generateShipmentInvoice } from "@/lib/inngest/functions/generateShipmentInvoice";
 import { issueCreditNote } from "@/lib/inngest/functions/issueCreditNote";
+import { ledgerWeekly } from "@/lib/inngest/functions/ledgerWeekly";
+import { readVendorBill } from "@/lib/inngest/functions/readVendorBill";
+import { ledgerRazorpayDaily, ledgerRazorpayRange } from "@/lib/inngest/functions/ledgerRazorpaySync";
 import { planRateSweep } from "@/lib/inngest/functions/planRateSweep";
 import { prepareImportPdfs } from "@/lib/inngest/functions/prepareImportPdfs";
 import { rewardsDaily } from "@/lib/inngest/functions/rewardsDaily";
@@ -70,5 +73,14 @@ export const { GET, POST, PUT } = serve({
     rewardsDaily,
     rewardsMonthly,
     rewardsWeekly,
+
+    // Monday 09:00 IST: the admin ledger summary to the allowlisted users.
+    ledgerWeekly,
+    // Reads a vendor's PDF bill with the AI reader; the model call itself is
+    // made by Inngest (step.ai.infer), so it is not bound by maxDuration.
+    readVendorBill,
+    // Razorpay settlement report into the ledger: daily, and on demand.
+    ledgerRazorpayDaily,
+    ledgerRazorpayRange,
   ],
 });

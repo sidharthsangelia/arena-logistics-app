@@ -33,6 +33,7 @@ import { rewardsArticles } from "./content/rewards";
 import { clientArticles } from "./content/clients";
 import { opsArticles } from "./content/ops";
 import { opsAdminArticles } from "./content/ops-admin";
+import { ledgerArticles } from "./content/ledger";
 import { troubleshootingArticles } from "./content/troubleshooting";
 import { releases } from "./content/changelog";
 
@@ -48,6 +49,7 @@ export const ALL_ARTICLES: readonly HelpArticle[] = [
   ...troubleshootingArticles,
   ...opsArticles,
   ...opsAdminArticles,
+  ...ledgerArticles,
 ];
 
 export const ALL_RELEASES: readonly HelpRelease[] = releases;

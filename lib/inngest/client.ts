@@ -281,3 +281,26 @@ export const inngest = new Inngest({
   // to anything thrown inside a step.
   middleware: [sentryMiddleware()],
 });
+
+/**
+ * Admin ledger: read a vendor's PDF bill with the AI reader. Sent when a bill
+ * is uploaded with the AI reader, and again when the boss asks for a re-read.
+ * See lib/inngest/functions/readVendorBill.ts.
+ */
+export const vendorBillReadRequested = eventType("ledger/vendor-bill.read", {
+  schema: z.object({
+    billId: z.string(),
+  }),
+});
+
+/**
+ * Admin ledger: pull Razorpay's settlement report for a range of IST days.
+ * Sent by "Sync now" and the first-time backfill from 1 April 2026. The daily
+ * cron in ledgerRazorpaySync.ts covers the last week by itself.
+ */
+export const razorpaySyncRequested = eventType("ledger/razorpay.sync", {
+  schema: z.object({
+    from: z.string(),
+    to: z.string(),
+  }),
+});

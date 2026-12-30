@@ -39,6 +39,7 @@ import {
   FolderOpen,
   BookUser,
   LifeBuoy,
+  Landmark,
 } from "lucide-react";
 
 import { useHelpUnread } from "@/components/help/HelpUnread";
@@ -335,6 +336,14 @@ const NAV_CONFIGS: Record<string, NavConfig> = {
         label: "Admin",
         items: [
           {
+            // Admin AND on the ledger allowlist, then a PIN on the page itself
+            // (lib/ledger/access.server.ts). Hidden from every other admin.
+            title: "Ledger",
+            href: "/ledger",
+            icon: Landmark,
+            description: "Gross margin, what customers owe, exports",
+          },
+          {
             title: "Wallets",
             href: "/wallets",
             icon: Wallet,
@@ -390,6 +399,8 @@ export interface AppSidebarProps {
    *  Hiding the nav item is presentation; the route itself is gated in
    *  proxy.ts and re-checked on the page. See utils/arena-auth.ts. */
   isArenaAdmin?: boolean;
+  /** Arena only. Admin and on the ledger allowlist (lib/ledger/access.server.ts). */
+  canSeeLedger?: boolean;
   /** Newest What's new release this viewer has entries in. Drives the unread
    *  dot on Help & Docs. Computed server-side so no changelog text ships. */
   latestHelpVersion?: string | null;
@@ -411,6 +422,8 @@ const STANDARD_HIDDEN_HREFS = new Set(["/clients", "/quotes"]);
 // Arena nav visibility by role. Anything to do with Arena's own money is for
 // admins only, so ops members do not see the link at all.
 const ARENA_ADMIN_ONLY_HREFS = new Set(["/wallets", "/rewards"]);
+// Narrower still: only the people on LEDGER_ALLOWED_USER_IDS.
+const LEDGER_ONLY_HREFS = new Set(["/ledger"]);
 
 /**
  * The nav sections this viewer may see. Shared with the Cmd+K palette, which
@@ -419,7 +432,11 @@ const ARENA_ADMIN_ONLY_HREFS = new Set(["/wallets", "/rewards"]);
  */
 export function visibleNavSections(
   variant: keyof typeof NAV_CONFIGS,
-  { isBA, isArenaAdmin }: { isBA: boolean; isArenaAdmin: boolean },
+  {
+    isBA,
+    isArenaAdmin,
+    canSeeLedger = false,
+  }: { isBA: boolean; isArenaAdmin: boolean; canSeeLedger?: boolean },
 ): NavSection[] {
   const filtered = NAV_CONFIGS[variant].sections.map((s) => ({
     ...s,
@@ -428,7 +445,9 @@ export function visibleNavSections(
         ? isBA
           ? !BA_HIDDEN_HREFS.has(i.href)
           : !STANDARD_HIDDEN_HREFS.has(i.href)
-        : isArenaAdmin || !ARENA_ADMIN_ONLY_HREFS.has(i.href),
+        : LEDGER_ONLY_HREFS.has(i.href)
+          ? isArenaAdmin && canSeeLedger
+          : isArenaAdmin || !ARENA_ADMIN_ONLY_HREFS.has(i.href),
     ),
   }));
   return filtered.filter((s) => s.items.length > 0);
@@ -679,6 +698,7 @@ export function AppSidebar({
   basePath,
   isBusinessAssociate,
   isArenaAdmin = false,
+  canSeeLedger = false,
   latestHelpVersion = null,
 }: AppSidebarProps) {
   const { subtitle } = NAV_CONFIGS[variant];
@@ -715,8 +735,8 @@ export function AppSidebar({
   // classification, arena items by role. Sections that end up empty are dropped
   // so no stray heading is left behind with nothing under it.
   const sections = useMemo(
-    () => visibleNavSections(variant, { isBA, isArenaAdmin }),
-    [variant, isBA, isArenaAdmin],
+    () => visibleNavSections(variant, { isBA, isArenaAdmin, canSeeLedger }),
+    [variant, isBA, isArenaAdmin, canSeeLedger],
   );
 
   const helpHref = resolveNavHref(basePath, "/help");

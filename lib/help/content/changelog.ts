@@ -88,6 +88,37 @@ const rewardsCustomerEntries: ChangelogEntry[] = rewardsSwitchOn()
  */
 export const releases: HelpRelease[] = [
   {
+    version: "2026.12.27",
+    entries: [
+      {
+        kind: "new",
+        title: "Ledger: bank, cash, Razorpay and COD",
+        body: "A new **Bank** tab. Add each bank account and cash in hand with an opening balance, then upload netbanking statements (Excel or CSV). Lines match themselves to Razorpay settlements, customer and pay at hub payments, paid invoices and vendor payments by amount, date and reference; the rest wait in the **Inbox**, where one click records a vendor payment from the line or says what it is, and **Remember** turns that into a rule. Razorpay's settlement report is pulled every morning, so money on the way and gateway fees need no typing; fees are now their own monthly cost line under margin. COD shows what the courier still holds and what we owe each customer, on the Customers tab too. The overview, Monday email and export cover all of it.",
+        audiences: ["arena-admin"],
+        articles: ["ops-ledger"],
+      },
+    ],
+  },
+  {
+    version: "2026.12.26",
+    entries: [
+      {
+        kind: "new",
+        title: "Ledger: vendor bills, Inbox, payables and vendor wallets",
+        body: "Upload vendor bills under **Vendor bills**: type the header, attach the PDF (read by AI), the Excel statement, or paste the lines. Each AWB is matched to its shipment and leg, judged against the booking estimate (within ₹20 or 2% is accepted), and the bill posts itself when its lines add up. Everything else waits in the new **Inbox** with the decision inline. Matched bills replace the estimate, so shipments move to **Billed** or **Dispute**. **Vendors** shows what we owe credit vendors (payments settle the oldest bills first, with TDS) and each prepaid wallet worked out from its opening balance, with a weekly portal balance check. The Overview, the Monday email and the export now cover vendors too. Needs `OPENAI_API_KEY` for PDF reading.",
+        audiences: ["arena-admin"],
+        articles: ["ops-ledger"],
+      },
+      {
+        kind: "new",
+        title: "Ledger: gross margin, what customers owe, Excel export",
+        body: "A new **Ledger** page for the admins on the ledger list, behind a 6 digit PIN. **Overview** answers whether we are making money: this month's gross margin against last month, the last 12 months, loss-making sales and margin by business line. **Shipments** shows revenue, vendor cost and margin for every sale, filtered or grouped by customer, vendor, destination or business line. **Customers** shows what each owes us by age, wallets held and a statement with a Dr/Cr switch. **Reports** downloads it all as Excel. Vendor cost is the booking-time price until vendor bills are read, and is marked as estimated. A summary email goes out every Monday. Needs `LEDGER_ALLOWED_USER_IDS`, `LEDGER_PIN_HASH` and `LEDGER_SESSION_SECRET`.",
+        audiences: ["arena-admin"],
+        articles: ["ops-ledger"],
+      },
+    ],
+  },
+  {
     version: "2026.12.25",
     entries: [
       ...rewardsCustomerEntries,

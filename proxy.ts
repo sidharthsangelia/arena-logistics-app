@@ -31,6 +31,9 @@ const isTenantRoute = createRouteMatcher(["/((?!api).*)"]); // excludes all /api
 const isArenaMoneyRoute = createRouteMatcher([
   "/arena-dashboard/wallets(.*)",
   "/arena-dashboard/invoices(.*)",
+  // The admin ledger. Narrower than admin (allowlist + PIN), checked on the
+  // page; this only spares a member the redirect from there.
+  "/arena-dashboard/ledger(.*)",
   // Coupons give money away.
   "/arena-dashboard/rewards(.*)",
   // Building a rate card sets the markup on a document a customer receives, and

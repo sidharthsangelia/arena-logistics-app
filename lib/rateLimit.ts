@@ -137,6 +137,12 @@ export const RATE_LIMIT_POLICIES = {
    * it, low enough that a leak costs a bounded amount per minute.
    */
   publicApiGlobal: { limit: 600, windowMs: 60_000 },
+  /**
+   * The admin ledger PIN (lib/ledger/access.server.ts), per Clerk user. Every
+   * attempt counts, right or wrong: a right one unlocks for 8 hours, so a real
+   * person never gets near five in fifteen minutes.
+   */
+  ledgerPin: { limit: 5, windowMs: 15 * 60_000 },
 } as const;
 
 export type RateLimitPolicy = keyof typeof RATE_LIMIT_POLICIES;
