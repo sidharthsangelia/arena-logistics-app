@@ -59,27 +59,27 @@ export interface SeverityTone {
 
 export const SEVERITY_TONES: Record<NoticeSeverity, SeverityTone> = {
   INFO: {
-    bubble: "bg-slate-100 text-slate-600",
+    bubble: "bg-muted text-muted-foreground",
     rail: "bg-transparent",
-    unreadBg: "bg-sky-50/60",
+    unreadBg: "bg-sky-50/60 dark:bg-sky-950/30",
     icon: null,
   },
   SUCCESS: {
-    bubble: "bg-emerald-100 text-emerald-700",
+    bubble: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400",
     rail: "bg-transparent",
-    unreadBg: "bg-emerald-50/50",
+    unreadBg: "bg-emerald-50/50 dark:bg-emerald-950/25",
     icon: CheckCircle2,
   },
   WARNING: {
-    bubble: "bg-amber-100 text-amber-700",
+    bubble: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
     rail: "bg-amber-400",
-    unreadBg: "bg-amber-50/60",
+    unreadBg: "bg-amber-50/60 dark:bg-amber-950/30",
     icon: AlertTriangle,
   },
   CRITICAL: {
-    bubble: "bg-red-100 text-red-700",
+    bubble: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
     rail: "bg-red-500",
-    unreadBg: "bg-red-50/70",
+    unreadBg: "bg-red-50/70 dark:bg-red-950/35",
     icon: AlertTriangle,
   },
 };

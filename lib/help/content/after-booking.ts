@@ -1,6 +1,38 @@
 import "server-only";
 
-import type { HelpArticle } from "../types";
+import { shareLinksEnabled } from "@/lib/tracking/shareLink";
+import type { HelpArticle, HelpBlock } from "../types";
+
+/**
+ * The receiver's tracking link only exists once TRACKING_SHARE_SECRET is set
+ * (lib/tracking/shareLink.ts), so the guide only describes it then.
+ */
+const shareOn = shareLinksEnabled();
+
+const receiverBlocks: HelpBlock[] = shareOn
+  ? [
+      { type: "heading", text: "Share tracking with your receiver" },
+      {
+        type: "steps",
+        items: [
+          { title: "Open the shipment", body: "Find it under [Shipments](app:/shipments). The link is there once the booking is paid for." },
+          { title: "Press Copy tracking link", body: "It sits under the tracking number, next to **Track**." },
+          { title: "Send it", body: "Paste it into an email or a chat. Your receiver opens it without an account." },
+        ],
+      },
+      {
+        type: "callout",
+        tone: "info",
+        title: "What your receiver sees",
+        text: "Where the parcel is, the journey so far and every carrier scan with its place and time. Never your prices, your account, or anyone's name, address or phone number. Anyone you forward the link to can see the same, so share it as you would the tracking number.",
+      },
+    ]
+  : [
+      {
+        type: "p",
+        text: "Your receiver can follow the parcel on the carrier's own website using the carrier tracking number.",
+      },
+    ];
 
 export const afterBookingArticles: HelpArticle[] = [
   {
@@ -43,8 +75,8 @@ export const afterBookingArticles: HelpArticle[] = [
     order: 2,
     audiences: ["standard", "ba"],
     routes: [{ scope: "tenant", path: "/shipments/[id]" }],
-    keywords: ["shipment detail", "documents", "airway bill", "awb", "invoice download", "history", "charges", "breakdown"],
-    updated: "2026.11.21",
+    keywords: ["shipment detail", "documents", "airway bill", "awb", "invoice download", "history", "charges", "breakdown", "track", "share", "book again", "rebook"],
+    updated: "2026.12.26",
     related: ["shipping-labels", "shipment-statuses", "tracking", "invoices"],
     blocks: [
       {
@@ -55,7 +87,9 @@ export const afterBookingArticles: HelpArticle[] = [
         type: "table",
         head: ["Section", "What it shows"],
         rows: [
-          ["Status", "Where the shipment is now, and the carrier's tracking number once issued"],
+          ["Status", shareOn
+            ? "Where the shipment is now, the carrier's tracking number once issued, and the **Track** and **Copy tracking link** buttons"
+            : "Where the shipment is now, the carrier's tracking number once issued, and a **Track** button"],
           ["Door pickup", "Progress of the collection leg, if you chose door pickup"],
           ["Addresses", "Sender, pickup, receiver and billing addresses as booked"],
           ["Packages", "Boxes, weights, declared value and the service"],
@@ -69,6 +103,10 @@ export const afterBookingArticles: HelpArticle[] = [
       {
         type: "p",
         text: "Opening the page also checks the carrier for new scans, so it is always the most up to date view. Use **Refresh** in History to check again.",
+      },
+      {
+        type: "p",
+        text: "**Book again** at the top starts a new booking with this shipment's addresses, boxes and contents filled in. Check them, then pick a rate; prices are quoted fresh.",
       },
     ],
   },
@@ -173,14 +211,15 @@ export const afterBookingArticles: HelpArticle[] = [
     category: "after-booking",
     order: 5,
     audiences: ["standard", "ba"],
-    routes: [{ scope: "tenant", path: "/track" }],
-    keywords: ["track", "tracking", "where is my parcel", "awb", "arn", "waybill", "tracking number", "timeline", "scan"],
-    updated: "2026.11.21",
+    // The receiver's public page (/t/...) is described in this guide too.
+    routes: [{ scope: "tenant", path: "/track" }, { scope: "tenant", path: "/t/[code]" }],
+    keywords: ["track", "tracking", "where is my parcel", "awb", "arn", "waybill", "tracking number", "timeline", "scan", "share", "receiver", "link"],
+    updated: "2026.12.26",
     related: ["shipment-statuses", "shipment-details"],
     blocks: [
       {
         type: "p",
-        text: "Open [Track Shipment](app:/track) and enter either number. You do not need to know which is which.",
+        text: "Open [Track Shipment](app:/track) and enter either number. You do not need to know which is which. From a shipment page, press **Track** under the tracking number to open it already searched.",
       },
       {
         type: "table",
@@ -200,10 +239,7 @@ export const afterBookingArticles: HelpArticle[] = [
         title: "Just booked?",
         text: "Before the carrier issues a tracking number, your ARN still tracks: it shows the booking's own progress until the carrier's scans take over.",
       },
-      {
-        type: "p",
-        text: "Your receiver can follow the parcel on the carrier's own website using the carrier tracking number.",
-      },
+      ...receiverBlocks,
     ],
   },
 ];

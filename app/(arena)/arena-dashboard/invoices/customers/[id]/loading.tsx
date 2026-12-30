@@ -17,7 +17,7 @@ import { BillingPartyInvoicesSkeleton } from "@/components/invoices/customers/Bi
  */
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8">
+    <div className="mx-auto max-w-4xl px-6 py-8 v2:lg:px-8">
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
         <Link href="/arena-dashboard/invoices/customers">
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -48,7 +48,7 @@ export default function Loading() {
       </div>
 
       <Separator className="my-7" />
-      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
         Details
       </h2>
       <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -61,7 +61,7 @@ export default function Loading() {
       </dl>
 
       <Separator className="my-7" />
-      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+      <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
         Invoices
       </h2>
       <div className="mt-4">

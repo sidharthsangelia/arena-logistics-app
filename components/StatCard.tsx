@@ -19,9 +19,9 @@ export default function StatCard({
   tooltip?: string;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+    <Card data-slot="stat-card" className="v2:gap-1">
+      <CardHeader className="flex flex-row items-center justify-between pb-2 v2:pb-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-1.5 v2:text-label">
           {label}
           {tooltip && (
             <Tooltip>
@@ -32,10 +32,10 @@ export default function StatCard({
             </Tooltip>
           )}
         </CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+        <Icon className="h-4 w-4 text-muted-foreground v2:hidden" />
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-semibold tracking-tight">{value}</div>
+        <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
         {sub && <div className="text-xs text-muted-foreground mt-1">{sub}</div>}
       </CardContent>
     </Card>

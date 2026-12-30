@@ -18,7 +18,7 @@ export default async function CouponsPage() {
   if (!isArenaAdmin) redirect("/arena-dashboard");
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <CouponsHeader couponsLive={rewardsCouponsSwitchOn()} />
       <Suspense fallback={<CouponsTableSkeleton />}>
         <Rows />

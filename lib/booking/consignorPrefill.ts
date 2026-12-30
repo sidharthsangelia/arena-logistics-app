@@ -1,4 +1,5 @@
-import type { BookingOrgContext, ConsignorForm } from "@/types/booking.types";
+import type { BookingOrgContext, ClientSummary, ConsignorForm } from "@/types/booking.types";
+import { clientCompanyName } from "@/lib/clients/clientKind";
 
 export const EMPTY_CONSIGNOR: ConsignorForm = {
   contactName: "",
@@ -38,4 +39,22 @@ export function hasSavedProfile(self: BookingOrgContext["self"]): boolean {
     self.email ||
     self.phone
   );
+}
+
+/** A client's saved details as the sender block of a booking. */
+export function clientToConsignor(client: ClientSummary): ConsignorForm {
+  return {
+    contactName: client.contactName ?? "",
+    // Blank for an individual: a sender with a company name is declared to the
+    // carrier as a company. See lib/clients/clientKind.ts.
+    companyName: clientCompanyName(client),
+    email: client.email ?? "",
+    phone: client.phone ?? "",
+    addressLine1: client.addressLine1 ?? "",
+    addressLine2: "",
+    city: client.city ?? "",
+    state: client.state ?? "",
+    postalCode: client.postalCode ?? "",
+    country: client.country ?? "India",
+  };
 }

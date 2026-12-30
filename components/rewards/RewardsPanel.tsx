@@ -107,7 +107,7 @@ function BalanceCard({ summary }: { summary: RewardsSummary | null }) {
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 dark:bg-amber-950/40">
-              <Gift className="h-6 w-6 text-amber-600" />
+              <Gift className="h-6 w-6 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Reward points</p>
@@ -177,7 +177,7 @@ function Notice({ summary }: { summary: RewardsSummary }) {
   if (summary.campaign) {
     return (
       <span className="flex items-center gap-1.5">
-        <Zap className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+        <Zap className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
         {summary.campaign.bannerText ?? `${summary.campaign.name}: ${Number(summary.campaign.multiplier.toFixed(2))}x points on bookings`}
         {` until ${shortDate(`${summary.campaign.lastDay}T12:00:00+05:30`)}.`}
       </span>
@@ -256,7 +256,7 @@ function TierCard({ summary }: { summary: RewardsSummary | null }) {
               <li className="flex h-4 items-center"><Skeleton className="h-3 w-44" /></li>
             </>
           ) : t?.downgradeWarning ? (
-            <li className="flex items-center gap-1.5 text-amber-700">
+            <li className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
               <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
               {t.downgradeWarning}
             </li>
@@ -433,7 +433,7 @@ function HistoryCard({ summary }: { summary: RewardsSummary | null }) {
                 <p className={meta.muted ? "font-medium text-muted-foreground line-through" : "font-medium text-foreground"}>
                   {meta.label}
                   {meta.badge && (
-                    <Badge variant="outline" className="ml-2 align-middle text-[10px]">
+                    <Badge variant="outline" className="ml-2 align-middle text-[10px] v2:text-xs">
                       {meta.badge}
                     </Badge>
                   )}
@@ -504,10 +504,10 @@ function OfferTicket({ offer }: { offer: CouponOffer }) {
       <div className="min-w-0 flex-1 px-3 py-2.5">
         <p className="truncate text-sm font-medium text-foreground">{offer.title}</p>
         <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-          <BadgePercent className="h-3 w-3 text-emerald-600" />
+          <BadgePercent className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
           {offer.kind === "AUTO" ? "Applied for you at checkout" : "One tap at checkout"}
         </p>
-        {conditions && <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{conditions}</p>}
+        {conditions && <p className="mt-0.5 text-[11px] v2:text-xs leading-snug text-muted-foreground">{conditions}</p>}
       </div>
     </div>
   );

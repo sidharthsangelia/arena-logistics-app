@@ -20,7 +20,7 @@ export default function AccountDetailHeader({
           className="h-14 w-14"
         />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-2xl font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
             {account.name}
           </h1>
           <p className="font-mono text-sm text-muted-foreground">

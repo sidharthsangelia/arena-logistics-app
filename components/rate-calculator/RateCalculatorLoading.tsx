@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { BoxPresetChips, HowToMeasure } from "@/components/booking/BoxSizeHelpers";
 import { KeyboardShortcuts, SubmitShortcutHint } from "./KeyboardShortcuts";
+import { RatesPageHeader, RATES_V2_TITLE } from "./RatesPageHeader";
 import {
   AVAILABLE_VENDORS,
   DOMESTIC_CALCULATOR_VENDORS,
@@ -58,12 +59,9 @@ export function RateCalculatorLoading({
   const vendorCount = (isDomestic ? DOMESTIC_CALCULATOR_VENDORS : AVAILABLE_VENDORS).length;
 
   return (
-    <main className="min-h-screen bg-muted/30" aria-busy="true">
+    <main className="min-h-screen bg-muted/30 v2:bg-transparent" aria-busy="true">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
-        </div>
+        <RatesPageHeader title={title} v2Title={RATES_V2_TITLE[scope]} subtitle={subtitle} />
 
         {/* Same wrappers as RatesClient > RateCalculatorForm */}
         <div className="space-y-6">

@@ -25,7 +25,7 @@ import { formatMoney } from "@/utils/format";
 
 const chartConfig = {
   moneyIn: { label: "Money in", color: "var(--color-emerald-500)" },
-  moneyOut: { label: "Money out", color: "var(--color-slate-400)" },
+  moneyOut: { label: "Money out", color: "var(--color-subtle-foreground)" },
 } satisfies ChartConfig;
 
 /** Compact axis labels: ₹1.2L rather than ₹120,000, which would not fit. */

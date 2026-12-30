@@ -148,13 +148,13 @@ export function DomesticCourierPanel({
       />
 
       {state.error && (
-        <div className="rounded-md border-l-2 border-red-400 bg-red-50/60 px-2.5 py-1.5 dark:border-red-600 dark:bg-red-950/20">
+        <div className="rounded-md border-l-2 border-red-400 bg-red-50/60 px-2.5 py-1.5 dark:border-red-600 dark:bg-red-950/20 v2:border-l-0">
           <p className="flex items-start gap-1.5 text-xs leading-relaxed text-red-800 dark:text-red-300">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
             <span>{state.error}</span>
           </p>
           {state.attempts > 0 && (
-            <p className="mt-1 pl-4.5 text-[10px] text-red-700/70 dark:text-red-400/70">
+            <p className="mt-1 pl-4.5 text-[10px] v2:text-xs text-red-700/70 dark:text-red-400/70">
               {state.attempts} attempt{state.attempts === 1 ? "" : "s"} so far.
             </p>
           )}
@@ -162,7 +162,7 @@ export function DomesticCourierPanel({
       )}
 
       {state.status === "PENDING" && !hasAwb && (
-        <p className="rounded-md border-l-2 border-sky-400 bg-sky-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-sky-800 dark:border-sky-600 dark:bg-sky-950/20 dark:text-sky-300">
+        <p className="rounded-md border-l-2 border-sky-400 bg-sky-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-sky-800 dark:border-sky-600 dark:bg-sky-950/20 dark:text-sky-300 v2:border-l-0">
           The order is queued with {state.vendorName ?? "the courier"}. An AWB
           normally comes back within a minute; the page shows it on refresh.
         </p>

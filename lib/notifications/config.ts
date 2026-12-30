@@ -208,5 +208,6 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 }

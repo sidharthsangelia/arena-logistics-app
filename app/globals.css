@@ -2,7 +2,73 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Dark mode belongs to the new look only (docs/uiUxReview.md, D4). next-themes
+ * puts `dark` on <html>, but nothing turns dark unless the shell also carries
+ * theme-v2, so the current look stays light whatever the setting says.
+ * :where() keeps the selector at zero weight, so a `v2:` class (which already
+ * uses tokens with dark values) still wins over an older `dark:` class beside it.
+ */
+@custom-variant dark (&:where(:root.dark:has(.theme-v2) *));
+
+/*
+ * The redesigned look (docs/uiUxReview.md). The app shell carries `theme-v2`
+ * when lib/ui/themeFlag.ts says so (always, today). Matching on :root:has() rather than on
+ * the shell itself means dialogs, popovers and toasts, which portal out to
+ * <body>, pick up the new look too.
+ *
+ * `v2:` is for the few places a token cannot express the change (a dot that
+ * only exists in the new look, a background that goes away). Prefer tokens.
+ */
+@custom-variant v2 (&:is(:root:has(.theme-v2) *));
+
+/*
+ * Type scale (uiUxReview.md 5.3). One step per role; nothing on a redesigned
+ * screen is sized off this list. Works with or without the flag.
+ */
+@theme {
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.875rem;
+  --text-title--letter-spacing: -0.015em;
+  --text-title--font-weight: 600;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.625rem;
+  --text-lead--letter-spacing: -0.01em;
+  --text-lead--font-weight: 600;
+  --text-heading: 0.9375rem;
+  --text-heading--line-height: 1.375rem;
+  --text-heading--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.3125rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--font-weight: 500;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border-strong: var(--border-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-gold: var(--gold);
+  --color-tone-neutral: var(--tone-neutral);
+  --color-tone-info: var(--tone-info);
+  --color-tone-warning: var(--tone-warning);
+  --color-tone-warning-foreground: var(--tone-warning-foreground);
+  --color-tone-danger: var(--tone-danger);
+  --color-tone-danger-foreground: var(--tone-danger-foreground);
+  --color-tone-success: var(--tone-success);
+  --color-tone-success-foreground: var(--tone-success-foreground);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -86,9 +152,415 @@
   --sidebar-ring: oklch(0.708 0 0);
   --skeleton: oklch(0.943 0 0);
   --skeleton-sheen: oklch(1 0 0 / 85%);
+
+  /* Tokens added for the redesign. Here they hold the values the current look
+     already uses, so moving a class onto them changes nothing until the flag
+     is on. */
+  --canvas: oklch(0.984 0.003 247.858); /* was bg-slate-50 */
+  --subtle-foreground: oklch(0.704 0.04 256.788); /* was text-slate-400 */
+  --border-strong: oklch(0.87 0 0);
+  --primary-soft: oklch(0.97 0 0);
+  --primary-soft-foreground: oklch(0.205 0 0);
+  --gold: oklch(0.8 0.15 80);
+  --tone-neutral: oklch(0.556 0 0);
+  --tone-info: oklch(0.623 0.214 259.815);
+  --tone-warning: oklch(0.769 0.188 70.08);
+  --tone-warning-foreground: oklch(0.555 0.163 48.998);
+  --tone-danger: oklch(0.637 0.237 25.331);
+  --tone-danger-foreground: oklch(0.505 0.213 27.518);
+  --tone-success: oklch(0.696 0.17 162.48);
+  --tone-success-foreground: oklch(0.508 0.118 165.612);
+  --elevation-raised: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --elevation-overlay: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
-.dark {
+/*
+ * The new look, light (uiUxReview.md 5.1). One neutral family with a touch of
+ * blue so it sits with the brand, Arena blue as the only accent, gold kept for
+ * rewards and the best-value mark. Status collapses to four tones.
+ */
+:root:has(.theme-v2) {
+  --font-sans: var(--font-geist-sans);
+  --radius: 0.5rem;
+
+  --background: oklch(0.985 0.002 260);
+  --canvas: oklch(0.985 0.002 260);
+  --foreground: oklch(0.2 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.01 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.01 260);
+
+  --primary: oklch(0.52 0.17 262);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.96 0.025 262);
+  --primary-soft-foreground: oklch(0.45 0.16 262);
+  --ring: oklch(0.57 0.17 262);
+
+  --secondary: oklch(0.965 0.004 260);
+  --secondary-foreground: oklch(0.25 0.01 260);
+  --muted: oklch(0.965 0.004 260);
+  --muted-foreground: oklch(0.5 0.01 260);
+  --subtle-foreground: oklch(0.62 0.01 260);
+  --accent: oklch(0.955 0.006 260);
+  --accent-foreground: oklch(0.25 0.01 260);
+  --destructive: oklch(0.58 0.2 27);
+
+  --border: oklch(0.92 0.004 260);
+  --border-strong: oklch(0.86 0.006 260);
+  --input: oklch(0.88 0.006 260);
+
+  --tone-neutral: oklch(0.6 0.01 260);
+  --tone-info: oklch(0.57 0.17 262);
+  --tone-warning: oklch(0.72 0.15 70);
+  --tone-warning-foreground: oklch(0.52 0.13 60);
+  --tone-danger: oklch(0.6 0.2 27);
+  --tone-danger-foreground: oklch(0.52 0.19 27);
+  --tone-success: oklch(0.62 0.13 155);
+  --tone-success-foreground: oklch(0.48 0.11 155);
+
+  --chart-1: oklch(0.57 0.17 262);
+  --chart-2: oklch(0.75 0.1 262);
+  --chart-3: oklch(0.7 0.01 260);
+  --chart-4: oklch(0.55 0.01 260);
+  --chart-5: oklch(0.4 0.01 260);
+
+  --sidebar: oklch(0.975 0.003 260);
+  --sidebar-foreground: oklch(0.3 0.01 260);
+  --sidebar-primary: oklch(0.52 0.17 262);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.005 260);
+  --sidebar-accent-foreground: oklch(0.2 0.01 260);
+  --sidebar-border: oklch(0.92 0.004 260);
+  --sidebar-ring: oklch(0.57 0.17 262);
+
+  --skeleton: oklch(0.945 0.004 260);
+
+  --elevation-raised: 0 1px 2px 0 oklch(0.2 0.01 260 / 0.04), 0 1px 1px 0 oklch(0.2 0.01 260 / 0.02);
+  --elevation-overlay: 0 12px 32px -8px oklch(0.2 0.01 260 / 0.18), 0 2px 6px 0 oklch(0.2 0.01 260 / 0.06);
+}
+
+/*
+ * Four tones, everywhere. Tailwind's palette utilities read CSS variables, so
+ * pointing each hue family at a tone ramp recolours every older badge, notice
+ * and chart that still says "emerald" or "sky" without touching the class:
+ *
+ *   emerald, green, teal, lime               success
+ *   amber, orange, yellow                    warning
+ *   red, rose, pink                          danger
+ *   blue, sky, cyan, indigo, violet, purple  info (Arena blue)
+ *
+ * New code should still use the tone tokens. This is a safety net, not an API.
+ */
+:root:has(.theme-v2) {
+  --ramp-success-50: oklch(0.975 0.018 155);
+  --ramp-success-100: oklch(0.95 0.035 155);
+  --ramp-success-200: oklch(0.905 0.06 155);
+  --ramp-success-300: oklch(0.84 0.09 155);
+  --ramp-success-400: oklch(0.74 0.125 155);
+  --ramp-success-500: oklch(0.62 0.13 155);
+  --ramp-success-600: oklch(0.54 0.12 155);
+  --ramp-success-700: oklch(0.48 0.11 155);
+  --ramp-success-800: oklch(0.41 0.09 155);
+  --ramp-success-900: oklch(0.35 0.07 155);
+  --ramp-success-950: oklch(0.26 0.05 155);
+  --ramp-warning-50: oklch(0.98 0.02 66);
+  --ramp-warning-100: oklch(0.955 0.045 66);
+  --ramp-warning-200: oklch(0.915 0.08 66);
+  --ramp-warning-300: oklch(0.86 0.115 66);
+  --ramp-warning-400: oklch(0.8 0.145 66);
+  --ramp-warning-500: oklch(0.72 0.15 66);
+  --ramp-warning-600: oklch(0.61 0.14 66);
+  --ramp-warning-700: oklch(0.52 0.13 66);
+  --ramp-warning-800: oklch(0.45 0.105 66);
+  --ramp-warning-900: oklch(0.39 0.085 66);
+  --ramp-warning-950: oklch(0.28 0.06 66);
+  --ramp-danger-50: oklch(0.972 0.014 27);
+  --ramp-danger-100: oklch(0.945 0.03 27);
+  --ramp-danger-200: oklch(0.895 0.06 27);
+  --ramp-danger-300: oklch(0.82 0.105 27);
+  --ramp-danger-400: oklch(0.72 0.165 27);
+  --ramp-danger-500: oklch(0.6 0.2 27);
+  --ramp-danger-600: oklch(0.565 0.2 27);
+  --ramp-danger-700: oklch(0.52 0.19 27);
+  --ramp-danger-800: oklch(0.45 0.155 27);
+  --ramp-danger-900: oklch(0.39 0.12 27);
+  --ramp-danger-950: oklch(0.27 0.08 27);
+  --ramp-info-50: oklch(0.968 0.02 262);
+  --ramp-info-100: oklch(0.94 0.035 262);
+  --ramp-info-200: oklch(0.89 0.06 262);
+  --ramp-info-300: oklch(0.81 0.095 262);
+  --ramp-info-400: oklch(0.7 0.14 262);
+  --ramp-info-500: oklch(0.57 0.17 262);
+  --ramp-info-600: oklch(0.52 0.17 262);
+  --ramp-info-700: oklch(0.45 0.16 262);
+  --ramp-info-800: oklch(0.4 0.13 262);
+  --ramp-info-900: oklch(0.35 0.1 262);
+  --ramp-info-950: oklch(0.26 0.07 262);
+  --color-emerald-50: var(--ramp-success-50);
+  --color-emerald-100: var(--ramp-success-100);
+  --color-emerald-200: var(--ramp-success-200);
+  --color-emerald-300: var(--ramp-success-300);
+  --color-emerald-400: var(--ramp-success-400);
+  --color-emerald-500: var(--ramp-success-500);
+  --color-emerald-600: var(--ramp-success-600);
+  --color-emerald-700: var(--ramp-success-700);
+  --color-emerald-800: var(--ramp-success-800);
+  --color-emerald-900: var(--ramp-success-900);
+  --color-emerald-950: var(--ramp-success-950);
+  --color-green-50: var(--ramp-success-50);
+  --color-green-100: var(--ramp-success-100);
+  --color-green-200: var(--ramp-success-200);
+  --color-green-300: var(--ramp-success-300);
+  --color-green-400: var(--ramp-success-400);
+  --color-green-500: var(--ramp-success-500);
+  --color-green-600: var(--ramp-success-600);
+  --color-green-700: var(--ramp-success-700);
+  --color-green-800: var(--ramp-success-800);
+  --color-green-900: var(--ramp-success-900);
+  --color-green-950: var(--ramp-success-950);
+  --color-teal-50: var(--ramp-success-50);
+  --color-teal-100: var(--ramp-success-100);
+  --color-teal-200: var(--ramp-success-200);
+  --color-teal-300: var(--ramp-success-300);
+  --color-teal-400: var(--ramp-success-400);
+  --color-teal-500: var(--ramp-success-500);
+  --color-teal-600: var(--ramp-success-600);
+  --color-teal-700: var(--ramp-success-700);
+  --color-teal-800: var(--ramp-success-800);
+  --color-teal-900: var(--ramp-success-900);
+  --color-teal-950: var(--ramp-success-950);
+  --color-lime-50: var(--ramp-success-50);
+  --color-lime-100: var(--ramp-success-100);
+  --color-lime-200: var(--ramp-success-200);
+  --color-lime-300: var(--ramp-success-300);
+  --color-lime-400: var(--ramp-success-400);
+  --color-lime-500: var(--ramp-success-500);
+  --color-lime-600: var(--ramp-success-600);
+  --color-lime-700: var(--ramp-success-700);
+  --color-lime-800: var(--ramp-success-800);
+  --color-lime-900: var(--ramp-success-900);
+  --color-lime-950: var(--ramp-success-950);
+  --color-amber-50: var(--ramp-warning-50);
+  --color-amber-100: var(--ramp-warning-100);
+  --color-amber-200: var(--ramp-warning-200);
+  --color-amber-300: var(--ramp-warning-300);
+  --color-amber-400: var(--ramp-warning-400);
+  --color-amber-500: var(--ramp-warning-500);
+  --color-amber-600: var(--ramp-warning-600);
+  --color-amber-700: var(--ramp-warning-700);
+  --color-amber-800: var(--ramp-warning-800);
+  --color-amber-900: var(--ramp-warning-900);
+  --color-amber-950: var(--ramp-warning-950);
+  --color-orange-50: var(--ramp-warning-50);
+  --color-orange-100: var(--ramp-warning-100);
+  --color-orange-200: var(--ramp-warning-200);
+  --color-orange-300: var(--ramp-warning-300);
+  --color-orange-400: var(--ramp-warning-400);
+  --color-orange-500: var(--ramp-warning-500);
+  --color-orange-600: var(--ramp-warning-600);
+  --color-orange-700: var(--ramp-warning-700);
+  --color-orange-800: var(--ramp-warning-800);
+  --color-orange-900: var(--ramp-warning-900);
+  --color-orange-950: var(--ramp-warning-950);
+  --color-yellow-50: var(--ramp-warning-50);
+  --color-yellow-100: var(--ramp-warning-100);
+  --color-yellow-200: var(--ramp-warning-200);
+  --color-yellow-300: var(--ramp-warning-300);
+  --color-yellow-400: var(--ramp-warning-400);
+  --color-yellow-500: var(--ramp-warning-500);
+  --color-yellow-600: var(--ramp-warning-600);
+  --color-yellow-700: var(--ramp-warning-700);
+  --color-yellow-800: var(--ramp-warning-800);
+  --color-yellow-900: var(--ramp-warning-900);
+  --color-yellow-950: var(--ramp-warning-950);
+  --color-red-50: var(--ramp-danger-50);
+  --color-red-100: var(--ramp-danger-100);
+  --color-red-200: var(--ramp-danger-200);
+  --color-red-300: var(--ramp-danger-300);
+  --color-red-400: var(--ramp-danger-400);
+  --color-red-500: var(--ramp-danger-500);
+  --color-red-600: var(--ramp-danger-600);
+  --color-red-700: var(--ramp-danger-700);
+  --color-red-800: var(--ramp-danger-800);
+  --color-red-900: var(--ramp-danger-900);
+  --color-red-950: var(--ramp-danger-950);
+  --color-rose-50: var(--ramp-danger-50);
+  --color-rose-100: var(--ramp-danger-100);
+  --color-rose-200: var(--ramp-danger-200);
+  --color-rose-300: var(--ramp-danger-300);
+  --color-rose-400: var(--ramp-danger-400);
+  --color-rose-500: var(--ramp-danger-500);
+  --color-rose-600: var(--ramp-danger-600);
+  --color-rose-700: var(--ramp-danger-700);
+  --color-rose-800: var(--ramp-danger-800);
+  --color-rose-900: var(--ramp-danger-900);
+  --color-rose-950: var(--ramp-danger-950);
+  --color-pink-50: var(--ramp-danger-50);
+  --color-pink-100: var(--ramp-danger-100);
+  --color-pink-200: var(--ramp-danger-200);
+  --color-pink-300: var(--ramp-danger-300);
+  --color-pink-400: var(--ramp-danger-400);
+  --color-pink-500: var(--ramp-danger-500);
+  --color-pink-600: var(--ramp-danger-600);
+  --color-pink-700: var(--ramp-danger-700);
+  --color-pink-800: var(--ramp-danger-800);
+  --color-pink-900: var(--ramp-danger-900);
+  --color-pink-950: var(--ramp-danger-950);
+  --color-blue-50: var(--ramp-info-50);
+  --color-blue-100: var(--ramp-info-100);
+  --color-blue-200: var(--ramp-info-200);
+  --color-blue-300: var(--ramp-info-300);
+  --color-blue-400: var(--ramp-info-400);
+  --color-blue-500: var(--ramp-info-500);
+  --color-blue-600: var(--ramp-info-600);
+  --color-blue-700: var(--ramp-info-700);
+  --color-blue-800: var(--ramp-info-800);
+  --color-blue-900: var(--ramp-info-900);
+  --color-blue-950: var(--ramp-info-950);
+  --color-sky-50: var(--ramp-info-50);
+  --color-sky-100: var(--ramp-info-100);
+  --color-sky-200: var(--ramp-info-200);
+  --color-sky-300: var(--ramp-info-300);
+  --color-sky-400: var(--ramp-info-400);
+  --color-sky-500: var(--ramp-info-500);
+  --color-sky-600: var(--ramp-info-600);
+  --color-sky-700: var(--ramp-info-700);
+  --color-sky-800: var(--ramp-info-800);
+  --color-sky-900: var(--ramp-info-900);
+  --color-sky-950: var(--ramp-info-950);
+  --color-cyan-50: var(--ramp-info-50);
+  --color-cyan-100: var(--ramp-info-100);
+  --color-cyan-200: var(--ramp-info-200);
+  --color-cyan-300: var(--ramp-info-300);
+  --color-cyan-400: var(--ramp-info-400);
+  --color-cyan-500: var(--ramp-info-500);
+  --color-cyan-600: var(--ramp-info-600);
+  --color-cyan-700: var(--ramp-info-700);
+  --color-cyan-800: var(--ramp-info-800);
+  --color-cyan-900: var(--ramp-info-900);
+  --color-cyan-950: var(--ramp-info-950);
+  --color-indigo-50: var(--ramp-info-50);
+  --color-indigo-100: var(--ramp-info-100);
+  --color-indigo-200: var(--ramp-info-200);
+  --color-indigo-300: var(--ramp-info-300);
+  --color-indigo-400: var(--ramp-info-400);
+  --color-indigo-500: var(--ramp-info-500);
+  --color-indigo-600: var(--ramp-info-600);
+  --color-indigo-700: var(--ramp-info-700);
+  --color-indigo-800: var(--ramp-info-800);
+  --color-indigo-900: var(--ramp-info-900);
+  --color-indigo-950: var(--ramp-info-950);
+  --color-violet-50: var(--ramp-info-50);
+  --color-violet-100: var(--ramp-info-100);
+  --color-violet-200: var(--ramp-info-200);
+  --color-violet-300: var(--ramp-info-300);
+  --color-violet-400: var(--ramp-info-400);
+  --color-violet-500: var(--ramp-info-500);
+  --color-violet-600: var(--ramp-info-600);
+  --color-violet-700: var(--ramp-info-700);
+  --color-violet-800: var(--ramp-info-800);
+  --color-violet-900: var(--ramp-info-900);
+  --color-violet-950: var(--ramp-info-950);
+  --color-purple-50: var(--ramp-info-50);
+  --color-purple-100: var(--ramp-info-100);
+  --color-purple-200: var(--ramp-info-200);
+  --color-purple-300: var(--ramp-info-300);
+  --color-purple-400: var(--ramp-info-400);
+  --color-purple-500: var(--ramp-info-500);
+  --color-purple-600: var(--ramp-info-600);
+  --color-purple-700: var(--ramp-info-700);
+  --color-purple-800: var(--ramp-info-800);
+  --color-purple-900: var(--ramp-info-900);
+  --color-purple-950: var(--ramp-info-950);
+}
+
+/*
+ * Motion (uiUxReview.md 5.7), new look only. Three ideas, used everywhere:
+ *
+ *   one curve      everything starts quickly and settles softly
+ *   short          150 to 300ms; nothing makes anyone wait
+ *   small          4px of travel at most, so it reads as "arrived", not "flew in"
+ *
+ * Every entrance fills backwards, never forwards: once it has played, no
+ * transform is left behind to break sticky headers or trap fixed children.
+ * All of it switches off for people who ask for reduced motion.
+ */
+:root:has(.theme-v2) {
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme {
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-page-in: page-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  --animate-pop-in: pop-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* For a small mark that has just changed: a count, a tick, a saved label. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* Starts part-way visible, because these usually replace a skeleton of the
+   same shape. From zero, the box itself would blink out and back. */
+@keyframes settle-in {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/*
+ * A row of figures as one quiet strip (6, StatCard "quiet"): put `stat-strip` on
+ * the grid and its tiles lose their own boxes, split by hairlines instead. The
+ * hairlines are the strip's background showing through a 1px gap, so they stay
+ * right however the grid wraps.
+ */
+:root:has(.theme-v2) .stat-strip {
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--border);
+  box-shadow: 0 0 0 1px var(--border), var(--elevation-raised);
+}
+:root:has(.theme-v2) .stat-strip > * {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--card);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Rows and cards ease in when real data replaces a skeleton, a page turns or
+     a filter applies. The first screenful only: nobody sees row 200 arrive. */
+  :root:has(.theme-v2) [data-slot="table-body"] > tr:nth-child(-n + 30),
+  :root:has(.theme-v2) [data-slot="card"] {
+    animation: settle-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* A short list arriving one item after another, 35ms apart. */
+  :root:has(.theme-v2) .stagger-in > * {
+    animation: page-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  :root:has(.theme-v2) .stagger-in > :nth-child(2) { animation-delay: 35ms; }
+  :root:has(.theme-v2) .stagger-in > :nth-child(3) { animation-delay: 70ms; }
+  :root:has(.theme-v2) .stagger-in > :nth-child(4) { animation-delay: 105ms; }
+  :root:has(.theme-v2) .stagger-in > :nth-child(5) { animation-delay: 140ms; }
+  :root:has(.theme-v2) .stagger-in > :nth-child(n + 6) { animation-delay: 175ms; }
+}
+
+/* shadcn's stock dark values, as a base under the new look's dark below. */
+:root.dark:has(.theme-v2) {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -122,6 +594,82 @@
   --sidebar-ring: oklch(0.556 0 0);
   --skeleton: oklch(0.248 0 0);
   --skeleton-sheen: oklch(1 0 0 / 7%);
+
+  --canvas: oklch(0.145 0 0);
+  --subtle-foreground: oklch(0.6 0 0);
+  --border-strong: oklch(1 0 0 / 18%);
+  --primary-soft: oklch(0.269 0 0);
+  --primary-soft-foreground: oklch(0.985 0 0);
+  --tone-neutral: oklch(0.6 0 0);
+  --tone-info: oklch(0.707 0.165 254.624);
+  --tone-warning: oklch(0.828 0.189 84.429);
+  --tone-warning-foreground: oklch(0.828 0.189 84.429);
+  --tone-danger: oklch(0.704 0.191 22.216);
+  --tone-danger-foreground: oklch(0.704 0.191 22.216);
+  --tone-success: oklch(0.765 0.177 163.223);
+  --tone-success-foreground: oklch(0.765 0.177 163.223);
+}
+
+/*
+ * The new look, dark. Chosen in the account menu (Theme), stored by next-themes.
+ * color-scheme makes native controls, scrollbars and autofill follow.
+ */
+:root.dark:has(.theme-v2) {
+  color-scheme: dark;
+  --background: oklch(0.17 0.008 260);
+  --canvas: oklch(0.17 0.008 260);
+  --foreground: oklch(0.96 0.004 260);
+  --card: oklch(0.21 0.008 260);
+  --card-foreground: oklch(0.96 0.004 260);
+  --popover: oklch(0.23 0.008 260);
+  --popover-foreground: oklch(0.96 0.004 260);
+
+  --primary: oklch(0.66 0.16 262);
+  --primary-foreground: oklch(0.15 0.01 260);
+  --primary-soft: oklch(0.3 0.06 262);
+  --primary-soft-foreground: oklch(0.82 0.1 262);
+  --ring: oklch(0.66 0.16 262);
+
+  --secondary: oklch(0.26 0.008 260);
+  --secondary-foreground: oklch(0.96 0.004 260);
+  --muted: oklch(0.26 0.008 260);
+  --muted-foreground: oklch(0.7 0.01 260);
+  --subtle-foreground: oklch(0.58 0.01 260);
+  --accent: oklch(0.28 0.008 260);
+  --accent-foreground: oklch(0.96 0.004 260);
+  --destructive: oklch(0.7 0.19 22);
+
+  --border: oklch(1 0 0 / 9%);
+  --border-strong: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 14%);
+
+  --tone-neutral: oklch(0.62 0.01 260);
+  --tone-info: oklch(0.66 0.16 262);
+  --tone-warning: oklch(0.8 0.15 75);
+  --tone-warning-foreground: oklch(0.82 0.13 75);
+  --tone-danger: oklch(0.7 0.19 22);
+  --tone-danger-foreground: oklch(0.74 0.17 22);
+  --tone-success: oklch(0.72 0.14 155);
+  --tone-success-foreground: oklch(0.76 0.12 155);
+
+  --chart-1: oklch(0.66 0.16 262);
+  --chart-2: oklch(0.5 0.1 262);
+  --chart-3: oklch(0.55 0.01 260);
+  --chart-4: oklch(0.45 0.01 260);
+  --chart-5: oklch(0.35 0.01 260);
+
+  --sidebar: oklch(0.19 0.008 260);
+  --sidebar-foreground: oklch(0.88 0.006 260);
+  --sidebar-primary: oklch(0.66 0.16 262);
+  --sidebar-primary-foreground: oklch(0.15 0.01 260);
+  --sidebar-accent: oklch(0.26 0.008 260);
+  --sidebar-accent-foreground: oklch(0.96 0.004 260);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.66 0.16 262);
+
+  --skeleton: oklch(0.25 0.008 260);
+  --elevation-raised: 0 1px 2px 0 oklch(0 0 0 / 0.3);
+  --elevation-overlay: 0 12px 32px -8px oklch(0 0 0 / 0.6);
 }
 
 /*

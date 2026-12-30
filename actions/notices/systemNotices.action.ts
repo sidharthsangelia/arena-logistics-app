@@ -2,16 +2,15 @@
 
 // Arena-only mutations for the tenant info banner.
 //
-// No auth check here: /arena-dashboard and the server actions invoked from pages
-// under it are already gated to ARENA_ORG_ID staff by clerkMiddleware in
-// proxy.ts. auth() is
-// still called, but only to stamp createdBy/updatedBy for the audit trail.
+// Every action checks for Arena staff itself. The proxy only guards page URLs; a
+// server action can be called from any page by anyone signed in, and these put a
+// banner, with a link, in front of every customer.
 
 import * as Sentry from "@sentry/nextjs";
-import { auth } from "@clerk/nextjs/server";
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 
 import { prisma } from "@/utils/db";
+import { getArenaAuth } from "@/utils/arena-auth";
 import {
   ADMIN_SYSTEM_NOTICES_TAG,
   SYSTEM_NOTICES_TAG,
@@ -41,14 +40,12 @@ function invalidate() {
   revalidatePath(ADMIN_PATH);
 }
 
-async function currentUserId() {
-  try {
-    const { userId } = await auth();
-    return userId ?? null;
-  } catch {
-    // Audit stamp only — never fail a save because the session lookup hiccuped.
-    return null;
-  }
+const FORBIDDEN = "Only Arena staff can change notices.";
+
+/** The staff member calling, or null when the caller is not Arena staff. */
+async function staffUserId(): Promise<string | null> {
+  const { isArenaMember, userId } = await getArenaAuth();
+  return isArenaMember ? userId : null;
 }
 
 // Fields whose change means a tenant is looking at different content, and so
@@ -87,6 +84,9 @@ function contentChanged(
 export async function saveSystemNotice(
   input: SystemNoticeInput,
 ): Promise<SaveSystemNoticeResult> {
+  const userId = await staffUserId();
+  if (!userId) return { ok: false, error: FORBIDDEN };
+
   const parsed = systemNoticeInputSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -103,7 +103,6 @@ export async function saveSystemNotice(
   }
 
   const { id, startsAt, endsAt, displayMode, ...rest } = parsed.data;
-  const userId = await currentUserId();
 
   // Dates only mean anything for a scheduled notice. Clearing them when the
   // mode is ALWAYS keeps the row honest, so noticeStatus never has to guess.
@@ -179,6 +178,9 @@ export async function setSystemNoticeActive(
   id: string,
   isActive: boolean,
 ): Promise<SystemNoticeMutationResult> {
+  const userId = await staffUserId();
+  if (!userId) return { ok: false, error: FORBIDDEN };
+
   try {
     const existing = await prisma.systemNotice.findFirst({
       where: { id, deletedAt: null },
@@ -189,7 +191,7 @@ export async function setSystemNoticeActive(
 
     await prisma.systemNotice.update({
       where: { id },
-      data: { isActive, updatedBy: await currentUserId() },
+      data: { isActive, updatedBy: userId },
     });
 
     invalidate();
@@ -214,14 +216,15 @@ export async function setSystemNoticeActive(
 export async function cloneSystemNotice(
   id: string,
 ): Promise<SaveSystemNoticeResult> {
+  const userId = await staffUserId();
+  if (!userId) return { ok: false, error: FORBIDDEN };
+
   try {
     const source = await prisma.systemNotice.findFirst({
       where: { id, deletedAt: null },
     });
 
     if (!source) return { ok: false, error: "That notice no longer exists." };
-
-    const userId = await currentUserId();
 
     const created = await prisma.systemNotice.create({
       data: {
@@ -263,6 +266,9 @@ export async function cloneSystemNotice(
 export async function deleteSystemNotice(
   id: string,
 ): Promise<SystemNoticeMutationResult> {
+  const userId = await staffUserId();
+  if (!userId) return { ok: false, error: FORBIDDEN };
+
   try {
     const existing = await prisma.systemNotice.findFirst({
       where: { id, deletedAt: null },
@@ -276,7 +282,7 @@ export async function deleteSystemNotice(
       data: {
         deletedAt: new Date(),
         isActive: false,
-        updatedBy: await currentUserId(),
+        updatedBy: userId,
       },
     });
 

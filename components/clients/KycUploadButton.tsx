@@ -285,7 +285,7 @@ export default function KycUploadButton({ clientId }: Props) {
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>
                     Notes
-                    <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                    <span className="ml-1 text-[11px] v2:text-xs font-normal text-muted-foreground">
                       optional
                     </span>
                   </FieldLabel>

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { isArenaAudience, SUPPORT_EMAIL, type HelpAudience, type HelpArticle } from "@/lib/help/types";
 import {
   formatHelpVersion,
@@ -20,6 +21,7 @@ import { helpBase, linkContextFor } from "@/lib/help/links";
 import { HELP_CATEGORIES } from "@/lib/help/types";
 
 import { HelpBlocks } from "./HelpBlocks";
+import { HelpText } from "./HelpText";
 import { HelpSearch } from "./HelpSearch";
 import { MarkHelpSeen } from "./HelpUnread";
 import { SetupChecklist, SetupChecklistSkeleton } from "./SetupChecklist";
@@ -31,10 +33,10 @@ import { SetupChecklist, SetupChecklistSkeleton } from "./SetupChecklist";
 export function HelpPageHeading() {
   return (
     <header className="space-y-1">
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Help &amp; Docs</h1>
-      <p className="text-sm text-muted-foreground">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground v2:text-title">Help &amp; Docs</h1>
+      <p className="text-sm text-muted-foreground v2:text-body">
         Guides for everything you can do in Arena. Press{" "}
-        <kbd className="rounded border bg-muted px-1.5 font-mono text-[11px]">Ctrl K</kbd> anywhere to search.
+        <kbd className="rounded border bg-muted px-1.5 font-mono text-[11px] v2:text-meta">Ctrl K</kbd> anywhere to search.
       </p>
     </header>
   );
@@ -42,11 +44,11 @@ export function HelpPageHeading() {
 
 function SupportFooter() {
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border bg-background p-4 sm:flex-row sm:items-center sm:justify-between v2:rounded-xl v2:border-0 v2:bg-card v2:px-5 v2:ring-1 v2:ring-border">
       <div className="flex items-start gap-3">
         <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div>
-          <p className="text-sm font-medium text-foreground">Still need help?</p>
+          <p className="text-sm font-medium text-foreground v2:text-heading">Still need help?</p>
           <p className="text-sm text-muted-foreground">
             Email us with your shipment number (it starts with ARN) and we will look straight at it.
           </p>
@@ -75,6 +77,16 @@ function UpdatedChip({ version }: { version: HelpArticle["updated"] }) {
 // Home
 // ---------------------------------------------------------------------------
 
+/**
+ * The guide categories. Today a grid of cards; in the new look one raised
+ * surface split by hairlines, so six equal blocks read as one index. The
+ * skeleton uses the same classes, so nothing moves.
+ */
+const HELP_GRID =
+  "grid gap-4 md:grid-cols-2 v2:gap-0 v2:overflow-hidden v2:rounded-xl v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border";
+const HELP_GRID_CELL =
+  "gap-3 v2:-mb-px v2:rounded-none v2:border-b v2:border-border v2:bg-transparent v2:py-5 v2:shadow-none v2:ring-0 v2:md:odd:border-r";
+
 export function HelpHome({
   audience,
   scope,
@@ -100,12 +112,12 @@ export function HelpHome({
             </Suspense>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className={HELP_GRID}>
             {categories.map((c) => (
-              <Card key={c.id} className="gap-3">
+              <Card key={c.id} className={HELP_GRID_CELL}>
                 <CardHeader className="gap-1">
-                  <CardTitle className="text-base">{c.title}</CardTitle>
-                  <CardDescription>{c.description}</CardDescription>
+                  <CardTitle className="text-base v2:text-heading">{c.title}</CardTitle>
+                  <CardDescription className="v2:text-meta">{c.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-1">
@@ -113,7 +125,7 @@ export function HelpHome({
                       <li key={a.slug}>
                         <Link
                           href={`${base}/help/${a.slug}`}
-                          className="group flex items-center gap-2 rounded-md px-2 py-1.5 -mx-2 text-sm text-foreground transition-colors hover:bg-muted"
+                          className="group flex items-center gap-2 rounded-md px-2 py-1.5 -mx-2 text-sm text-foreground transition-colors hover:bg-muted v2:text-body v2:text-foreground/85 v2:hover:bg-primary-soft v2:hover:text-primary-soft-foreground"
                         >
                           <span className="min-w-0 flex-1 truncate">{a.title}</span>
                           <UpdatedChip version={a.updated} />
@@ -130,8 +142,8 @@ export function HelpHome({
           {latest && (
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <Sparkles className="size-4 text-muted-foreground" />
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground v2:text-heading">
+                  <Sparkles className="size-4 text-muted-foreground v2:text-gold" />
                   What&apos;s new
                   <span className="font-normal text-muted-foreground">· {formatHelpVersion(latest.version)}</span>
                 </h2>
@@ -139,11 +151,14 @@ export function HelpHome({
                   All updates
                 </Link>
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-2 v2:space-y-0 v2:divide-y v2:divide-border v2:overflow-hidden v2:rounded-xl v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
                 {latest.entries.slice(0, 3).map((e, i) => (
-                  <li key={i} className="rounded-lg border bg-background p-4">
+                  <li key={i} className="rounded-lg border bg-background p-4 v2:rounded-none v2:border-0 v2:bg-transparent v2:px-5">
                     <p className="text-sm font-medium text-foreground">{e.title}</p>
-                    <p className="mt-0.5 text-sm text-muted-foreground">{e.body}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {/* Entries use the help inline syntax (**bold**, links). */}
+                      <HelpText text={e.body} ctx={{ base, appLinks: true }} />
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -162,10 +177,10 @@ export function HelpHomeSkeleton() {
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
       <HelpPageHeading />
-      <Skeleton className="h-11 w-full rounded-md" />
-      <div className="grid gap-4 md:grid-cols-2">
+      <Skeleton className="h-11 w-full rounded-md v2:rounded-xl" />
+      <div className={HELP_GRID}>
         {Array.from({ length: 6 }).map((_, i) => (
-          <Card key={i} className="gap-3">
+          <Card key={i} className={HELP_GRID_CELL}>
             <CardHeader className="gap-1">
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-4 w-64" />
@@ -219,11 +234,11 @@ export function HelpArticleView({
 
       <article className="space-y-6">
         <header className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground v2:text-label v2:normal-case v2:tracking-normal v2:text-primary">
             {CATEGORY_TITLE.get(article.category)}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{article.title}</h1>
-          <p className="text-base text-muted-foreground">{article.summary}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground v2:text-display">{article.title}</h1>
+          <p className="text-base text-muted-foreground v2:text-lead v2:font-normal">{article.summary}</p>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Last updated {formatHelpVersion(article.updated)}</span>
             <UpdatedChip version={article.updated} />
@@ -243,13 +258,13 @@ export function HelpArticleView({
 
       {related.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">Related guides</h2>
+          <h2 className="text-sm font-semibold text-foreground v2:text-heading">Related guides</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {related.map((r) => (
               <li key={r.slug}>
                 <Link
                   href={`${base}/help/${r.slug}`}
-                  className="block h-full rounded-lg border bg-background p-3 transition-colors hover:bg-muted/50"
+                  className="block h-full rounded-lg border bg-background p-3 transition-colors hover:bg-muted/50 v2:rounded-xl v2:border-0 v2:bg-card v2:p-4 v2:ring-1 v2:ring-border v2:hover:ring-primary/40"
                 >
                   <p className="text-sm font-medium text-foreground">{r.title}</p>
                   <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{r.summary}</p>
@@ -297,6 +312,13 @@ export function HelpArticleSkeleton({ scope }: { scope: HelpRouteScope }) {
 
 const KIND_LABEL = { new: "New", improved: "Improved", fixed: "Fixed" } as const;
 
+/** New look: "New" in Arena blue, the rest quiet. */
+const KIND_BADGE_V2 = {
+  new: "v2:border-transparent v2:bg-primary-soft v2:text-primary-soft-foreground v2:text-meta",
+  improved: "v2:border-transparent v2:bg-muted v2:text-muted-foreground v2:text-meta",
+  fixed: "v2:border-transparent v2:bg-muted v2:text-muted-foreground v2:text-meta",
+} as const;
+
 export function WhatsNewView({
   audience,
   scope,
@@ -311,8 +333,8 @@ export function WhatsNewView({
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
       <BackToHelp base={base} />
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">What&apos;s new</h1>
-        <p className="text-sm text-muted-foreground">Every change that affects how you use Arena, newest first.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground v2:text-title">What&apos;s new</h1>
+        <p className="text-sm text-muted-foreground v2:text-body">Every change that affects how you use Arena, newest first.</p>
       </header>
 
       {releases[0] && <MarkHelpSeen version={releases[0].version} />}
@@ -327,16 +349,18 @@ export function WhatsNewView({
                 {formatHelpVersion(r.version)}
                 <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">v{r.version}</span>
               </h2>
-              <ul className="space-y-2">
+              <ul className="space-y-2 v2:space-y-0 v2:divide-y v2:divide-border v2:overflow-hidden v2:rounded-xl v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
                 {r.entries.map((e, i) => (
-                  <li key={i} className="space-y-1.5 rounded-lg border bg-background p-4">
+                  <li key={i} className="space-y-1.5 rounded-lg border bg-background p-4 v2:rounded-none v2:border-0 v2:bg-transparent v2:px-5">
                     <div className="flex items-center gap-2">
-                      <Badge variant={e.kind === "fixed" ? "outline" : "secondary"} className="text-[10px]">
+                      <Badge variant={e.kind === "fixed" ? "outline" : "secondary"} className={cn("text-[10px]", KIND_BADGE_V2[e.kind])}>
                         {KIND_LABEL[e.kind]}
                       </Badge>
                       <p className="text-sm font-medium text-foreground">{e.title}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground">{e.body}</p>
+                    <p className="text-sm text-muted-foreground">
+                      <HelpText text={e.body} ctx={{ base, appLinks: true }} />
+                    </p>
                     {(() => {
                       const guides = (e.articles ?? [])
                         .map((slug) => getArticle(slug, audience))
@@ -372,8 +396,8 @@ export function WhatsNewSkeleton({ scope }: { scope: HelpRouteScope }) {
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
       <BackToHelp base={helpBase(scope)} />
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">What&apos;s new</h1>
-        <p className="text-sm text-muted-foreground">Every change that affects how you use Arena, newest first.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground v2:text-title">What&apos;s new</h1>
+        <p className="text-sm text-muted-foreground v2:text-body">Every change that affects how you use Arena, newest first.</p>
       </header>
       <div className="space-y-3">
         <Skeleton className="h-4 w-32" />

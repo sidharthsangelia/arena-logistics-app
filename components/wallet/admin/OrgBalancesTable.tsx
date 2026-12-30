@@ -156,14 +156,14 @@ export function OrgBalancesTable({
                 <p className="truncate text-sm font-medium">{org.orgName}</p>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   {org.isBusinessAssociate && (
-                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px] v2:text-xs">
                       BA
                     </Badge>
                   )}
                   {org.skipPayment && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                        <Badge variant="outline" className="h-4 px-1.5 text-[10px] v2:text-xs">
                           Pays later
                         </Badge>
                       </TooltipTrigger>
@@ -174,7 +174,7 @@ export function OrgBalancesTable({
                     </Tooltip>
                   )}
                   {!org.hasWallet && (
-                    <span className="text-[11px] text-muted-foreground">No wallet yet</span>
+                    <span className="text-[11px] v2:text-xs text-muted-foreground">No wallet yet</span>
                   )}
                 </div>
               </div>
@@ -197,7 +197,7 @@ export function OrgBalancesTable({
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 text-sm font-medium tabular-nums",
-                org.isLow && "text-amber-700",
+                org.isLow && "text-amber-700 dark:text-amber-400",
               )}
             >
               {org.isLow && (

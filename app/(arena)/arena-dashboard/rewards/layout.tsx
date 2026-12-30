@@ -13,7 +13,7 @@ export default async function RewardsAdminLayout({ children }: { children: React
   if (!isArenaAdmin) redirect("/arena-dashboard");
   return (
     <>
-      <div className="mx-auto max-w-7xl px-6 pt-6">
+      <div className="mx-auto max-w-7xl px-6 pt-6 v2:max-w-none v2:lg:px-8">
         <RewardsAdminNav />
       </div>
       {children}

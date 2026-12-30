@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { BadgePercent, Check, Loader2, Ticket, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,9 +59,17 @@ export function CouponPanel({
 
   const appliedId = coupon?.offer.id ?? null;
   useEffect(() => {
-    if (appliedId && chosenByUser.current) celebrate("spark", ticketRef.current);
+    if (appliedId && chosenByUser.current) {
+      celebrate("spark", ticketRef.current);
+      toast.success("Coupon applied", { id: "coupon" });
+    }
     if (appliedId || problem) chosenByUser.current = false;
   }, [appliedId, problem]);
+
+  const remove = () => {
+    onRemove();
+    toast("Coupon removed", { id: "coupon" });
+  };
 
   const apply = () => {
     const typed = code.trim();
@@ -101,7 +110,7 @@ export function CouponPanel({
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="text-sm font-medium text-foreground">{coupon.offer.title}</p>
                 {coupon.offer.code && (
-                  <Badge variant="outline" className="border-emerald-300 bg-background font-mono text-[10px] tracking-wider">
+                  <Badge variant="outline" className="border-emerald-300 bg-background font-mono text-[10px] tracking-wider dark:border-emerald-800">
                     {coupon.offer.code}
                   </Badge>
                 )}
@@ -133,7 +142,7 @@ export function CouponPanel({
               variant="ghost"
               size="sm"
               className="-mr-2 h-7 text-xs text-muted-foreground hover:text-foreground"
-              onClick={onRemove}
+              onClick={remove}
             >
               Remove
             </Button>
@@ -168,7 +177,7 @@ export function CouponPanel({
             <p className="text-sm text-foreground">{problem.choice.offer.title}</p>
             <p className="text-xs text-muted-foreground">{problem.message}</p>
           </div>
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label="Remove coupon" onClick={onRemove}>
+          <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label="Remove coupon" onClick={remove}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -188,13 +197,13 @@ export function CouponPanel({
                   "group flex items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-all",
                   chipProblem
                     ? "cursor-not-allowed border-dashed opacity-60"
-                    : "hover:-translate-y-px hover:border-emerald-300 hover:bg-emerald-50/50 hover:shadow-sm dark:hover:bg-emerald-950/30",
+                    : "hover:-translate-y-px hover:border-emerald-300 hover:bg-emerald-50/50 hover:shadow-sm dark:hover:bg-emerald-950/30 dark:hover:border-emerald-800",
                 )}
               >
                 <BadgePercent
                   className={cn(
                     "mt-0.5 h-3.5 w-3.5 shrink-0",
-                    chipProblem ? "text-muted-foreground" : "text-emerald-600",
+                    chipProblem ? "text-muted-foreground" : "text-emerald-600 dark:text-emerald-400",
                   )}
                 />
                 <span className="min-w-0 flex-1">

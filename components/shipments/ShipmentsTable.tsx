@@ -7,6 +7,7 @@ import { Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
  
 import { ShipmentStatus } from "@/generated/prisma";
 import { STATUS_CONFIG } from "@/utils/statusConfigColors";
@@ -64,6 +65,21 @@ export function ShipmentsTable({
   const [searchValue, setSearchValue] = React.useState(query);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchRef = React.useRef<HTMLInputElement>(null);
+
+  // "/" jumps to the search box, as on most tools people already use, unless
+  // they are typing somewhere else.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const columns = React.useMemo(() => getShipmentColumns(client), [client]);
 
@@ -130,11 +146,17 @@ export function ShipmentsTable({
             <div className="relative w-full max-w-sm">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                ref={searchRef}
                 value={searchValue}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder={shipmentSearchPlaceholder(client)}
-                className="h-8 pl-8"
+                className="h-8 pl-8 v2:pr-9"
               />
+              {!searchValue && (
+                <Kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 v2:inline-flex">
+                  /
+                </Kbd>
+              )}
             </div>
 
             <DataTableFacetedFilter

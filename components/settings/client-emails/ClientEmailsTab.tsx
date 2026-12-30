@@ -117,10 +117,10 @@ export function ClientEmailsTab({
       {/* ── Who gets emailed right now ─────────────────────────────────── */}
       <div
         className={cn(
-          "flex flex-col gap-4 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center sm:justify-between",
+          "flex flex-col gap-4 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center sm:justify-between v2:border-0 v2:ring-1",
           enabled
-            ? "border-emerald-200 bg-emerald-50/50"
-            : "border-slate-200 bg-slate-50/60",
+            ? "border-emerald-200 bg-emerald-50/50 v2:bg-tone-success/6 v2:ring-tone-success/25 dark:border-emerald-900"
+            : "border-border bg-canvas/60 v2:bg-card v2:ring-border",
         )}
       >
         <div className="flex gap-3">
@@ -128,8 +128,8 @@ export function ClientEmailsTab({
             className={cn(
               "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
               enabled
-                ? "bg-emerald-100 text-emerald-700"
-                : "bg-slate-200 text-slate-600",
+                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
+                : "bg-muted text-muted-foreground",
             )}
           >
             {enabled ? (

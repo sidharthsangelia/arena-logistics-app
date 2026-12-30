@@ -20,8 +20,8 @@ export default function AccountStatsGrid({
     <div
       className={
         walletBalance !== null
-          ? "grid grid-cols-2 gap-4 sm:grid-cols-4"
-          : "grid grid-cols-2 gap-4 sm:grid-cols-3"
+          ? "stat-strip grid grid-cols-2 gap-4 sm:grid-cols-4"
+          : "stat-strip grid grid-cols-3 gap-4"
       }
     >
       <StatCard icon={Users} label="Clients" value={account.clientCount} />

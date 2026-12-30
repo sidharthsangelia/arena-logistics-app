@@ -10,6 +10,9 @@ class SentryExampleAPIError extends Error {
 
 // A faulty API route to test Sentry's error monitoring
 export function GET() {
+  // A test route: in production it would only be a way to fill Sentry with noise.
+  if (process.env.NODE_ENV === "production") return new Response(null, { status: 404 });
+
   Sentry.logger.info("Sentry example API called");
   throw new SentryExampleAPIError(
     "This error is raised on the backend called by the example page.",

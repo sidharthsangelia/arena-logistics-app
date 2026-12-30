@@ -144,7 +144,7 @@ export function DataTable<TData, TValue>({
     <div className="space-y-4">
       {toolbar}
 
-      <div className="relative overflow-hidden rounded-md border">
+      <div className="relative overflow-hidden rounded-md border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <div className="max-h-[70vh] overflow-auto">
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-muted/40 backdrop-blur supports-[backdrop-filter]:bg-muted/60">

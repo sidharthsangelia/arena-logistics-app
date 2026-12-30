@@ -13,6 +13,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { TONE_BADGE_V2 } from "@/lib/ui/tone";
 import type {
   NoticeAudience,
   NoticeDisplayMode,
@@ -129,8 +130,8 @@ export const STATUS_CONFIG: Record<
   NoticeStatus,
   { label: string; chip: string }
 > = {
-  LIVE: { label: "Live", chip: "bg-emerald-100 text-emerald-800" },
-  SCHEDULED: { label: "Scheduled", chip: "bg-sky-100 text-sky-800" },
-  EXPIRED: { label: "Expired", chip: "bg-slate-100 text-slate-600" },
-  OFF: { label: "Off", chip: "bg-slate-100 text-slate-600" },
+  LIVE: { label: "Live", chip: "bg-emerald-100 text-emerald-800 " + TONE_BADGE_V2.success },
+  SCHEDULED: { label: "Scheduled", chip: "bg-sky-100 text-sky-800 " + TONE_BADGE_V2.info },
+  EXPIRED: { label: "Expired", chip: "bg-muted text-muted-foreground " + TONE_BADGE_V2.neutral },
+  OFF: { label: "Off", chip: "bg-muted text-muted-foreground " + TONE_BADGE_V2.neutral },
 };

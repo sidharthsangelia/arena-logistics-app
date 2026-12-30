@@ -47,7 +47,7 @@ export default async function ArenaNoticesPage({
     <div className="space-y-6 p-6">
       <header className="space-y-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Tell tenants something</h1>
+          <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Tell tenants something</h1>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">
             Pick how the message should reach them. A banner is for everybody and sits
             at the top of the app. A message goes to the organisations you choose and

@@ -16,7 +16,7 @@ export default function ClientsToolbar({
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
           All Clients
         </h1>
 

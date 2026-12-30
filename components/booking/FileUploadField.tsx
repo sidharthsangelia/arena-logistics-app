@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { File, Loader2, Upload, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
  
@@ -111,12 +112,14 @@ export function FileUploadField({
       const meta = await uploadSingleFile(file);
 
       onChange(meta);
+      toast.success("File uploaded", { description: meta.fileName });
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Upload failed. Please try again.",
       );
+      toast.error("File not uploaded", { description: file.name });
     } finally {
       setUploading(false);
 
@@ -144,12 +147,14 @@ export function FileUploadField({
       const meta = await uploadSingleFile(file);
 
       onChange(meta);
+      toast.success("File uploaded", { description: meta.fileName });
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Upload failed. Please try again.",
       );
+      toast.error("File not uploaded", { description: file.name });
     } finally {
       setUploading(false);
     }

@@ -147,7 +147,7 @@ export default function QuotesTable({
               {row.original.client?.companyName ?? "Unassigned"}
             </span>
             {row.original.client?.contactName && (
-              <span className="block truncate text-[11px] text-muted-foreground">
+              <span className="block truncate text-[11px] v2:text-xs text-muted-foreground">
                 {row.original.client.contactName}
               </span>
             )}
@@ -203,7 +203,7 @@ export default function QuotesTable({
               {formatDate(row.original.validUntil)}
             </span>
             {row.original.isExpired && (
-              <span className="text-[10px] text-destructive">Expired</span>
+              <span className="text-[10px] v2:text-xs text-destructive">Expired</span>
             )}
           </div>
         ),

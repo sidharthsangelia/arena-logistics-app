@@ -42,7 +42,13 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { prisma } from "@/utils/db";
-import type { QuoteStatus, ShipmentStatus, WalletTxnType } from "@/generated/prisma";
+import type {
+  PaymentCollectionStatus,
+  Prisma,
+  QuoteStatus,
+  ShipmentStatus,
+  WalletTxnType,
+} from "@/generated/prisma";
 import { SHIPMENTS_COUNTS_TAG, SHIPMENTS_LIST_TAG } from "@/queries/shipments";
 import { walletBalanceTag } from "@/lib/wallet/queries";
 
@@ -400,4 +406,166 @@ export function getOnboardingCounts(
     [`dashboard-onboarding:${orgId}:${isBusinessAssociate}:${skipPayment}`],
     { revalidate: 30 },
   )();
+}
+
+// ---------------------------------------------------------------------------
+// Redesigned dashboard (docs/uiUxReview.md 7.1). Only read while theme-v2 is on.
+// ---------------------------------------------------------------------------
+
+/** How many rows the "Needs you" and "On the way" lists show before "View all". */
+export const NEEDS_YOU_LIMIT = 5;
+export const ON_THE_WAY_LIMIT = 5;
+
+/** Shipments that wait on the customer, or that they should know are stuck. */
+const NEEDS_YOU_STATUSES: ShipmentStatus[] = ["DOCUMENTS_PENDING", "CUSTOMS_HOLD", "ON_HOLD"];
+
+/** In motion and fine. Customs hold is left out: it belongs in "Needs you". */
+const ON_THE_WAY_STATUSES: ShipmentStatus[] = [
+  "BOOKED",
+  "PROCESSING",
+  "IN_TRANSIT",
+  "OUT_FOR_DELIVERY",
+];
+
+export interface NeedsYouShipmentDTO {
+  id: string;
+  shipmentNumber: string;
+  status: ShipmentStatus;
+  fromCity: string;
+  toCity: string;
+  clientName: string | null;
+  /** Rupees still to pay at the hub, for a pay-at-hub booking. Null otherwise. */
+  owed: number | null;
+}
+
+export interface NeedsYouDTO {
+  rows: NeedsYouShipmentDTO[];
+  /** Every matching shipment, not just the rows shown. */
+  total: number;
+}
+
+export function getNeedsYouShipments(orgId: string) {
+  return unstable_cache(
+    async (): Promise<NeedsYouDTO> => {
+      const owesAtHub: PaymentCollectionStatus[] = ["PENDING", "PART_PAID"];
+      const where: Prisma.ShipmentWhereInput = {
+        orgId,
+        OR: [
+          { status: { in: NEEDS_YOU_STATUSES } },
+          {
+            paymentDeferred: true,
+            paymentCollectionStatus: { in: owesAtHub },
+            status: { not: "CANCELLED" },
+          },
+        ],
+      };
+
+      const [rows, total] = await Promise.all([
+        prisma.shipment.findMany({
+          where,
+          orderBy: { updatedAt: "desc" },
+          take: NEEDS_YOU_LIMIT,
+          select: {
+            id: true,
+            shipmentNumber: true,
+            status: true,
+            paymentDeferred: true,
+            paymentCollectionStatus: true,
+            paymentCollectedAmount: true,
+            quotedTotal: true,
+            netPayable: true,
+            client: { select: { companyName: true } },
+            pickupAddress: { select: { city: true } },
+            deliveryAddress: { select: { city: true } },
+          },
+        }),
+        prisma.shipment.count({ where }),
+      ]);
+
+      return {
+        total,
+        rows: rows.map((s) => {
+          const owesHub =
+            s.paymentDeferred &&
+            (s.paymentCollectionStatus === "PENDING" || s.paymentCollectionStatus === "PART_PAID");
+          const due = Number((s.netPayable ?? s.quotedTotal)?.toString() ?? NaN);
+          const owed = owesHub && Number.isFinite(due)
+            ? Math.max(0, due - Number(s.paymentCollectedAmount.toString()))
+            : null;
+          return {
+            id: s.id,
+            shipmentNumber: s.shipmentNumber,
+            status: s.status,
+            fromCity: s.pickupAddress.city,
+            toCity: s.deliveryAddress.city,
+            clientName: s.client?.companyName ?? null,
+            owed,
+          };
+        }),
+      };
+    },
+    [`dashboard-needs-you:${orgId}`],
+    { revalidate: 10, tags: [SHIPMENTS_LIST_TAG] },
+  )();
+}
+
+export interface OnTheWayShipmentDTO {
+  id: string;
+  shipmentNumber: string;
+  status: ShipmentStatus;
+  fromCity: string;
+  toCity: string;
+  toCountry: string;
+  clientName: string | null;
+  updatedAt: string;
+}
+
+export function getOnTheWayShipments(orgId: string) {
+  return unstable_cache(
+    async (): Promise<OnTheWayShipmentDTO[]> => {
+      const rows = await prisma.shipment.findMany({
+        where: { orgId, status: { in: ON_THE_WAY_STATUSES } },
+        orderBy: { updatedAt: "desc" },
+        take: ON_THE_WAY_LIMIT,
+        select: {
+          id: true,
+          shipmentNumber: true,
+          status: true,
+          updatedAt: true,
+          client: { select: { companyName: true } },
+          pickupAddress: { select: { city: true } },
+          deliveryAddress: { select: { city: true, country: true } },
+        },
+      });
+
+      return rows.map((s) => ({
+        id: s.id,
+        shipmentNumber: s.shipmentNumber,
+        status: s.status,
+        fromCity: s.pickupAddress.city,
+        toCity: s.deliveryAddress.city,
+        toCountry: s.deliveryAddress.country,
+        clientName: s.client?.companyName ?? null,
+        updatedAt: s.updatedAt.toISOString(),
+      }));
+    },
+    [`dashboard-on-the-way:${orgId}`],
+    { revalidate: 10, tags: [SHIPMENTS_LIST_TAG] },
+  )();
+}
+
+/**
+ * The signed-in user's saved booking, if they left one half done. Not cached:
+ * it belongs to one person, and the booking page reads it uncached too.
+ */
+export async function getOwnBookingDraft(
+  orgId: string,
+  userId: string,
+): Promise<{ updatedAt: string } | null> {
+  const draft = await prisma.bookingDraft.findFirst({
+    where: { orgId, userId },
+    orderBy: { updatedAt: "desc" },
+    select: { updatedAt: true },
+  });
+  return draft ? { updatedAt: draft.updatedAt.toISOString() } : null;
 }

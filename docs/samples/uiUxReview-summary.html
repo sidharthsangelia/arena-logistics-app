@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Patrick Hand", cursive; color: #23324a; }
+.page {
+  width: 210mm; height: 297mm; position: relative; overflow: hidden;
+  padding: 11mm 12mm 14mm 24mm;
+  background-color: #fffdf6;
+  background-image:
+    linear-gradient(90deg, transparent 18.5mm, #f1a7a7 18.5mm, #f1a7a7 19mm, transparent 19mm),
+    repeating-linear-gradient(transparent 0, transparent 6.9mm, #d9e4f2 6.9mm, #d9e4f2 7mm);
+  page-break-after: always;
+}
+.page:last-child { page-break-after: auto; }
+h1 { font-family: "Caveat"; font-weight: 700; font-size: 34pt; line-height: 1; color: #1d3f8f; }
+h1 small { font-size: 16pt; color: #6b7a90; font-weight: 500; margin-left: 6px; }
+h2 { font-family: "Caveat"; font-weight: 700; font-size: 20pt; color: #1d3f8f; margin: 3mm 0 1mm; line-height: 1.05; }
+h2 .n { display:inline-block; width: 8mm; height: 8mm; border: 2px solid #1d3f8f; border-radius: 50%; text-align:center; font-size: 14pt; line-height: 7mm; margin-right: 2mm; transform: rotate(-6deg); }
+p, li { font-size: 12.2pt; line-height: 1.32; }
+ul { list-style: none; }
+li { padding-left: 5mm; position: relative; margin: 0.4mm 0; }
+li:before { content: "~"; position: absolute; left: 0; color: #c0392b; font-weight: bold; }
+.hl { background: linear-gradient(transparent 45%, #fde68a 45%, #fde68a 90%, transparent 90%); padding: 0 2px; }
+.hlb { background: linear-gradient(transparent 45%, #bfdbfe 45%, #bfdbfe 90%, transparent 90%); padding: 0 2px; }
+.red { color: #c0392b; }
+.blue { color: #1d4ed8; }
+.u { text-decoration: underline wavy #c0392b; text-underline-offset: 3px; }
+.grid { display: grid; gap: 4mm; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.g3 { grid-template-columns: 1fr 1fr 1fr; }
+.box { border: 2px solid #23324a; border-radius: 3mm 5mm 2mm 6mm / 5mm 2mm 6mm 3mm; padding: 2.5mm 3.5mm; background: rgba(255,255,255,.55); }
+.sticky { background: #fff3a8; padding: 3mm 4mm; box-shadow: 2px 3px 0 rgba(0,0,0,.12); transform: rotate(-1.2deg); }
+.sticky.b { background: #dbeafe; transform: rotate(1deg); }
+.sticky.g { background: #dcfce7; transform: rotate(-.6deg); }
+.sub { font-family: "Gochi Hand"; font-size: 13pt; color: #6b7a90; }
+.big { font-family: "Caveat"; font-weight: 700; font-size: 26pt; line-height: 1; }
+.stat { text-align: center; }
+.stat .big { color: #c0392b; font-size: 23pt; }
+.p2 p, .p2 li { font-size: 11.4pt; line-height: 1.27; }
+.p2 h2 { margin: 2mm 0 .8mm; font-size: 18.5pt; }
+.p2 .sticky { padding: 2.2mm 3.5mm; }
+.foot { top: 6mm; bottom: auto !important; }
+.stat p { font-size: 11pt; line-height: 1.15; }
+.arrow { font-family: "Caveat"; font-size: 22pt; color: #c0392b; }
+.sw { display:inline-block; width: 7mm; height: 7mm; border-radius: 50%; border: 1.5px solid #23324a; vertical-align: middle; margin-right: 1.5mm; }
+.scale span { display: block; font-family: Inter, Helvetica, sans-serif; color: #23324a; line-height: 1.15; }
+.foot { position: absolute; bottom: 4.5mm; right: 12mm; font-family: "Caveat"; font-size: 13pt; color: #8a97ab; }
+.mock { font-family: "Patrick Hand"; font-size: 10.5pt; border: 1.5px dashed #6b7a90; border-radius: 2mm; padding: 1.5mm 2.5mm; margin-top: 1.5mm; background:#fff; }
+.mock b { color: #1d4ed8; }
+table.rm { width: 100%; border-collapse: collapse; }
+table.rm td { font-size: 11.8pt; padding: 1mm 1.5mm; vertical-align: top; border-bottom: 1.5px dashed #b8c4d6; }
+table.rm td:first-child { font-family: "Caveat"; font-weight: 700; font-size: 15pt; color: #1d3f8f; white-space: nowrap; width: 26mm; }
+.tick { color: #15803d; font-weight: bold; }
+.x { color: #c0392b; font-weight: bold; }
+</style></head><body>
+
+<!-- ======================= PAGE 1 ======================= -->
+<div class="page">
+  <h1>Arena UI/UX: the cheat sheet</h1>
+  <p class="sub" style="margin-top:1mm">page 1 of 2 · what's wrong &amp; why · full logbook: docs/uiUxReview.md · 25 Dec 2026</p>
+
+  <div class="sticky" style="margin-top:3mm">
+    <p style="font-size:14pt">The app isn't ugly. It's <span class="hl">the same everywhere</span>. Every element has the same size, weight, grey and box, so <b>nothing is important</b> and the eye has nowhere to land.</p>
+  </div>
+
+  <h2><span class="n">1</span>The proof (counted in 472 files)</h2>
+  <div class="grid g3" style="gap:3mm">
+    <div class="box stat"><div class="big">0</div><p>brand colour in the theme. Buttons are near-black. Logo is <span class="blue">blue</span> + <span style="color:#b7791f">gold</span>.</p></div>
+    <div class="box stat"><div class="big">1,854</div><p>texts at 12 or 14px (xs/sm) vs <b>48</b> at 18 or 20px. No big, no small.</p></div>
+    <div class="box stat"><div class="big">166</div><p>bits of 10 to 11px text. Squeezed, not refined.</p></div>
+    <div class="box stat"><div class="big">1,478</div><p>uses of muted grey. Labels AND values fade together.</p></div>
+    <div class="box stat"><div class="big">9</div><p>hues for shipment statuses. A rainbow, not a meaning.</p></div>
+    <div class="box stat"><div class="big">17</div><p>different page-title styles, 6 page widths, no shared header.</p></div>
+  </div>
+
+  <h2><span class="n">2</span>Why it reads "AI made"</h2>
+  <div class="grid g2" style="gap:3mm">
+    <ul>
+      <li>Inter + shadcn grey + Lucide, <span class="u">untouched</span></li>
+      <li>black buttons, same rounded box on everything</li>
+      <li>4 identical stat cards with an icon top right</li>
+      <li>"Welcome back, name" + today's date as the headline</li>
+    </ul>
+    <ul>
+      <li>icon-in-a-square bullet list on sign-in</li>
+      <li>grey inbox icon + "No X yet" everywhere</li>
+      <li>pastel pill for every status</li>
+      <li>blurry PNG logo with a starfield behind it</li>
+    </ul>
+  </div>
+  <p style="margin-top:1mm"><span class="arrow">&#8594;</span> Each one is fine. <span class="hl">All of them together, with no brand decisions on top, = template.</span></p>
+
+  <h2><span class="n">3</span>What the good ones do</h2>
+  <div class="grid g2" style="gap:3mm">
+    <div class="box"><p><b>Shiprocket</b> rebuilt its dashboard around <span class="hl">the questions sellers ask</span> (risk, margin), not the data it has.</p></div>
+    <div class="box"><p><b>Flexport</b>: users skipped the old dashboard. 2.0 shows <span class="hl">exceptions &amp; tasks first</span>: 30 to 40% faster.</p></div>
+    <div class="box"><p><b>Easyship / Shippo</b>: one <span class="hl">"Best value"</span> pick, price is the biggest thing on the row, one button.</p></div>
+    <div class="box"><p><b>Linear</b>: designed in black &amp; white first. <span class="hl">Chrome recedes, work stands out.</span> Fewer borders. Cmd K for everything.</p></div>
+    <div class="box"><p><b>Stripe / Mercury</b>: money looks <span class="hl">calm &amp; exact</span>. Type + space for hierarchy, colour only for state.</p></div>
+    <div class="box" style="background:#ecfdf5"><p><b>Keep what's good!</b> <span class="tick">&#10003;</span> skeleton loading <span class="tick">&#10003;</span> shipment-detail hero <span class="tick">&#10003;</span> ops sticky rail <span class="tick">&#10003;</span> plain copy</p></div>
+  </div>
+
+  <h2><span class="n">4</span>Decisions we took</h2>
+  <div class="grid g3" style="gap:0 3mm">
+    <ul style="font-size:0">
+      <li style="font-size:11pt">restrained <b class="blue">Arena blue</b>, gold = spice</li>
+      <li style="font-size:11pt">customers first, ops second</li>
+      <li style="font-size:11pt">foundations + key screens</li>
+      <li style="font-size:11pt">dark mode later</li>
+      <li style="font-size:11pt">font: <b>Geist</b> (bye Inter)</li>
+    </ul>
+    <ul style="font-size:0">
+      <li style="font-size:11pt">airy for customers, compact ops</li>
+      <li style="font-size:11pt">quiet sidebar + Book button</li>
+      <li style="font-size:11pt">home = "Needs you" first</li>
+      <li style="font-size:11pt">rates: keep cards, &#9733; Best value</li>
+      <li style="font-size:11pt">wizard + summary rail</li>
+    </ul>
+    <ul style="font-size:0">
+      <li style="font-size:11pt">dot + label + progress bar</li>
+      <li style="font-size:11pt">logos, Cmd K, micro-motion</li>
+      <li style="font-size:11pt">logo traced to SVG</li>
+      <li style="font-size:11pt">desktop only for now</li>
+      <li style="font-size:11pt">ship behind a feature flag</li>
+    </ul>
+  </div>
+
+  <div class="foot">turn over for the fix &#8594;</div>
+</div>
+
+<!-- ======================= PAGE 2 ======================= -->
+<div class="page p2">
+  <h1>The fix <small>page 2 of 2 · how we make it premium</small></h1>
+
+  <h2><span class="n">5</span>Six rules (check every screen)</h2>
+  <div class="grid g2" style="gap:1mm 5mm">
+    <p><b class="red">1.</b> <span class="hl">One hero per screen.</span> One thing is clearly biggest.</p>
+    <p><b class="red">2.</b> Recede the frame, raise the work.</p>
+    <p><b class="red">3.</b> <span class="hlb">Blue = you can act here.</span> No decor colour.</p>
+    <p><b class="red">4.</b> Space before boxes. Cards only for clickables.</p>
+    <p><b class="red">5.</b> Numbers are first-class: tabular, right-aligned.</p>
+    <p><b class="red">6.</b> Fast &amp; forgiving: undo, smart defaults, keyboard.</p>
+  </div>
+
+  <h2><span class="n">6</span>Foundations (small code, big effect)</h2>
+  <div class="grid" style="grid-template-columns: 1.05fr 1fr; gap:4mm">
+    <div class="box">
+      <p><b>Colour</b></p>
+      <p><span class="sw" style="background:#3870d8"></span>Arena blue: buttons, active nav, links, focus</p>
+      <p><span class="sw" style="background:#f2b630"></span>Gold: rewards + "best value" only</p>
+      <p><span class="sw" style="background:#f7f8fb"></span>tinted canvas + white cards = depth, no lines</p>
+      <p style="margin-top:1mm"><b>Status: 9 hues <span class="arrow" style="font-size:15pt">&#8594;</span> 4 tones</b></p>
+      <p style="font-size:11pt"><span class="sw" style="background:#9aa3b2;width:4mm;height:4mm"></span>quiet
+        <span class="sw" style="background:#3870d8;width:4mm;height:4mm;margin-left:2mm"></span>moving
+        <span class="sw" style="background:#e0a21b;width:4mm;height:4mm;margin-left:2mm"></span><b>needs you</b>
+        <span class="sw" style="background:#d64545;width:4mm;height:4mm;margin-left:2mm"></span>problem
+        <span class="sw" style="background:#3a9d6a;width:4mm;height:4mm;margin-left:2mm"></span>done</p>
+      <p style="font-size:11pt">"Needs you" always comes with a button: <i>Pay now</i>.</p>
+    </div>
+    <div class="box scale">
+      <p><b>Type: a real scale, floor 12px</b></p>
+      <span style="font-size:20pt;font-weight:600;letter-spacing:-.02em">&#8377;12,450</span>
+      <span style="font-size:14pt;font-weight:600">Page title</span>
+      <span style="font-size:11pt;font-weight:600">Section heading</span>
+      <span style="font-size:9.5pt">Body text that you read</span>
+      <span style="font-size:8pt;color:#8a97ab">meta · 2 hours ago</span>
+      <p style="font-size:11pt;margin-top:1mm">Values dark, labels grey. Buttons 36px (not 28!). One primary per view.</p>
+    </div>
+  </div>
+  <p style="margin-top:1.5mm"><b>New shared pieces:</b> PageHeader · PageContainer (3 widths) · StatusPill · EmptyState · Money · Kbd · 2-tier StatCard</p>
+
+  <h2><span class="n">7</span>Key screens</h2>
+  <div class="grid g2" style="gap:3mm">
+    <div class="sticky b"><p><b>Dashboard</b>: opens on <span class="hl">"Needs you"</span> (pay, upload, resume) with the action inline. Then "in motion" with progress bars. Stats become a quiet row. Big blue <i>Book shipment</i>.</p>
+      <div class="mock">&#9888; 2 need you: <b>Pay &#8377;4,200</b> · <b>Upload invoice</b></div></div>
+    <div class="sticky"><p><b>Rates</b>: one <span class="hl">&#9733; Best value</span> preselected, then Cheapest / Fastest. Price biggest. "Arrives by Tue 30 Dec", not "5 to 7 days".</p>
+      <div class="mock">DHL Express · arrives Tue 30 · <b>&#8377;3,980</b> [Book]</div></div>
+    <div class="sticky g"><p><b>Booking</b>: sticky summary on the right (route, price, wallet after). Steps on the left, editable. Prefill from the chosen rate. A real success moment.</p></div>
+    <div class="sticky b"><p><b>Shipments / tracking</b>: tabs <i>Needs you · In motion · Delivered · All</i>. 5-step progress bar per row. Search by ARN/AWB with <b>/</b>. Shareable tracking link.</p></div>
+  </div>
+  <p style="margin-top:1.5mm"><b>Sign-in</b>: Clerk in Arena blue, a real product screenshot, SVG logo. &nbsp; <b>Wallet</b>: balance huge, quick top-up chips.</p>
+
+  <h2><span class="n">8</span>Ease-of-use essentials</h2>
+  <div class="grid g2" style="gap:0 5mm">
+    <ul>
+      <li><b>Cmd K</b> palette + search by ARN / AWB / client</li>
+      <li>shortcuts: <b>N</b> new, <b>R</b> rates, <b>/</b> search, <b>?</b> help</li>
+      <li>copy button on every reference number</li>
+      <li>remember last address, type, filters</li>
+    </ul>
+    <ul>
+      <li>toasts with <b>Undo</b>; no dead buttons (say why)</li>
+      <li>"Book again" on past shipments</li>
+      <li>help opens in a side sheet, in context</li>
+      <li>sentence case, page title = nav label</li>
+    </ul>
+  </div>
+
+  <h2><span class="n">9</span>Plan</h2>
+  <div class="grid g2" style="gap:2mm 4mm">
+    <div class="box"><p><b class="blue">Phase 1 · Foundations</b> (~1 wk): tokens, type, status, buttons, shared parts. App instantly looks "ours".</p></div>
+    <div class="box"><p><b class="blue">Phase 2 · Customer screens</b> (~2 wk): dashboard, rates, booking, shipments, tracking, wallet, sign-in.</p></div>
+    <div class="box"><p><b class="blue">Phase 3 · Ease of use</b> (1 to 2 wk): Cmd K, shortcuts, copy, memory, undo, re-book, help sheet.</p></div>
+    <div class="box"><p><b class="blue">Phase 4 · Ops + polish</b>: ops queue &amp; triage, SVG logo, motion, accessibility, dark mode.</p></div>
+  </div>
+  <p style="margin-top:2mm"><span class="x">&#10007;</span> never: gradients, glass, blue sidebar, more cards to "fix" hierarchy, shrinking text. &nbsp;<span class="arrow" style="font-size:16pt">&#9786;</span> <b>Squint test:</b> blur it, you still see the hero + the blue button.</p>
+
+  <div class="foot">Arena · UI/UX review · 2026.12.25</div>
+</div>
+</body></html>

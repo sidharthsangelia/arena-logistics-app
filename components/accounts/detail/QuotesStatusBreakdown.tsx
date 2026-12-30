@@ -17,7 +17,7 @@ const STATUS_VARIANT: Record<QuoteStatus, "default" | "secondary" | "outline" | 
 export default function QuoteStatusBreakdown({ counts }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border p-4">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground v2:normal-case v2:tracking-normal">
         Quote pipeline
       </span>
       {counts.map(({ status, _count }) => (

@@ -93,7 +93,7 @@ export default function AccountsTable({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border">
+      <div className="rounded-lg border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <TooltipProvider delayDuration={200}>
           <Table
             className="table-fixed"
@@ -109,7 +109,7 @@ export default function AccountsTable({
                     <TableHead
                       key={header.id}
                       className={cn(
-                        "text-xs uppercase tracking-wide",
+                        "text-xs uppercase tracking-wide v2:normal-case v2:tracking-normal",
                         header.column.columnDef.meta?.headerClassName,
                       )}
                     >

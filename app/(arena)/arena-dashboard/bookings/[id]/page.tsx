@@ -422,7 +422,7 @@ function NeedsAttention({
   return (
     <div
       className={cn(
-        "rounded-lg border border-l-4 bg-muted/20 px-5 py-4",
+        "rounded-lg border border-l-4 bg-muted/20 px-5 py-4 v2:rounded-xl v2:border v2:border-l-border v2:bg-card v2:shadow-raised",
         accentBorder,
       )}
     >
@@ -645,7 +645,7 @@ export default async function BookingDetailPage({
   }`;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-6 py-8">
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-8 v2:lg:px-8">
       {/* ── Back ── */}
       <Link
         href="/arena-dashboard/bookings"
@@ -658,13 +658,13 @@ export default async function BookingDetailPage({
       {/* ── Hero: identity + status + at-a-glance facts. No card — the status
           colour stays as the accent rule down the left, which is the part ops
           actually reads from across the room. ── */}
-      <header className={cn("border-l-4 pl-5", STATUS_ACCENT[s.status])}>
+      <header className={cn("border-l-4 pl-5 v2:border-l-0 v2:pl-0", STATUS_ACCENT[s.status])}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <CopyButton
             value={s.shipmentNumber}
             label="Shipment number"
             mono
-            className="text-2xl font-bold tracking-tight sm:text-3xl"
+            className="text-2xl font-bold tracking-tight sm:text-3xl v2:text-display v2:font-semibold"
           />
           <Badge
             variant="outline"
@@ -837,10 +837,10 @@ export default async function BookingDetailPage({
                   value={s.org.contactName}
                 />
                 <div className="flex items-center gap-2 pt-1">
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-[10px] v2:text-xs">
                     {s.org.plan}
                   </Badge>
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <Badge variant="outline" className="font-mono text-[10px] v2:text-xs">
                     {num(s.org.markupPercent).toFixed(1)}% markup
                   </Badge>
                 </div>
@@ -871,7 +871,7 @@ export default async function BookingDetailPage({
                     value={s.client.phone}
                     copyLabel="Client phone"
                   />
-                  <Badge variant="outline" className="mt-1 text-[10px]">
+                  <Badge variant="outline" className="mt-1 text-[10px] v2:text-xs">
                     {s.client.companyKind}
                   </Badge>
                 </div>
@@ -995,7 +995,7 @@ export default async function BookingDetailPage({
                 <summary className="cursor-pointer select-none text-xs text-muted-foreground hover:text-foreground">
                   View raw charges snapshot
                 </summary>
-                <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-[10px] leading-relaxed text-muted-foreground">
+                <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-[10px] v2:text-xs leading-relaxed text-muted-foreground">
                   {JSON.stringify(s.chargesSnapshot, null, 2)}
                 </pre>
               </details>

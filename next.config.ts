@@ -10,6 +10,23 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "img.clerk.com" }],
   },
 
+  // Sent with every response. Nobody else's site may put our pages in a frame
+  // (a hidden "Pay" button under a fake page), and browsers must not guess a
+  // file's type. Our own previews are same-origin or blob:, so they still work.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
+
   // /settings/profile and /settings/client-emails were folded into one hub with
   // tabs. Both paths are still out in the world: bookmarks, the onboarding
   // checklist, and the footer of every shipment email we have already sent, which

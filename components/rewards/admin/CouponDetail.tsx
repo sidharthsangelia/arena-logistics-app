@@ -66,7 +66,7 @@ export function CouponDetailView({ d }: { d: Detail }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex h-8 items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight">{c.title}</h1>
+              <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">{c.title}</h1>
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </div>
             <p className="mt-1 h-5 text-sm text-muted-foreground">
@@ -93,7 +93,7 @@ export function CouponDetailView({ d }: { d: Detail }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="stat-strip grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Uses (not cancelled)">
           {c.redemptionCount}
           {c.maxRedemptions !== null ? <span className="text-sm text-muted-foreground">&nbsp;/ {c.maxRedemptions}</span> : null}
@@ -199,7 +199,7 @@ export function CouponDetailSkeleton() {
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="stat-strip grid grid-cols-1 gap-4 sm:grid-cols-3">
         {["Uses (not cancelled)", "Discount given", "Bonus points added"].map((l) => (
           <Stat key={l} label={l}>
             <Skeleton className="h-5 w-16" />

@@ -44,6 +44,10 @@ import { waybillHelpDedupeKey } from "@/lib/booking/waybillHelp";
 import { WaybillDelayedNotice } from "@/components/shipments/WaybillDelayedNotice";
 import { brandServiceName } from "@/lib/branding/serviceName";
 import { STATUS_CONFIG } from "@/utils/statusConfigColors";
+import { TrackingActions } from "@/components/shipments/TrackingActions";
+import { BookAgainButton } from "@/components/shipments/BookAgainButton";
+import { CopyIcon } from "@/components/booking/CopyButton";
+import { shareTrackingPath } from "@/lib/tracking/shareLink";
 import {
   toNumber,
   formatMoney,
@@ -536,7 +540,7 @@ function JourneyRail({ currentStatus }: { currentStatus: ShipmentStatus }) {
       {/* Filled track up to the active step */}
       {activeIdx > 0 && (
         <div
-          className="absolute left-0 top-2.75 h-px bg-foreground/40 transition-all duration-500"
+          className="absolute left-0 top-2.75 h-px bg-foreground/40 transition-all duration-500 v2:bg-primary"
           style={{
             width: `${(activeIdx / (JOURNEY_STEPS.length - 1)) * 100}%`,
           }}
@@ -558,14 +562,14 @@ function JourneyRail({ currentStatus }: { currentStatus: ShipmentStatus }) {
               <div
                 className={cn(
                   "relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-background transition-colors duration-300",
-                  isDone && "bg-foreground",
-                  isActive && "ring-2 ring-inset ring-foreground",
+                  isDone && "bg-foreground v2:bg-primary",
+                  isActive && "ring-2 ring-inset ring-foreground v2:ring-primary",
                   !isDone && !isActive && "ring-1 ring-inset ring-border",
                 )}
               >
-                {isDone && <Check className="h-3 w-3 text-background" />}
+                {isDone && <Check className="h-3 w-3 text-background v2:text-primary-foreground" />}
                 {isActive && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-foreground v2:bg-primary" />
                 )}
               </div>
               <span
@@ -648,9 +652,12 @@ async function ShipmentHeader({
       {/* Identity + price */}
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
-          <h1 className="font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {s.shipmentNumber}
-          </h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {s.shipmentNumber}
+            </h1>
+            <CopyIcon value={s.shipmentNumber} label="Shipment number" className="size-8 [&_svg]:size-4" />
+          </div>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">
               {isDomestic ? "Domestic" : "International"}
@@ -682,6 +689,8 @@ async function ShipmentHeader({
           </p>
         </div>
       </div>
+
+      <StatusHeroV2 s={s} />
 
       {/* Route */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
@@ -758,6 +767,97 @@ async function ShipmentHeader({
   );
 }
 
+// ---------------------------------------------------------------------------
+// New look (UI_V2, docs/uiUxReview.md 7.5): the current status and what
+// happens next move up into a raised card between the shipment number and the
+// route, so the one question a customer opens this page with is answered first.
+// Rendered alongside the current Status section and switched by CSS (`v2:`),
+// same as the skeletons, so both looks stay one render.
+// ---------------------------------------------------------------------------
+
+const NEXT_STEP: Record<ShipmentStatus, string> = {
+  DRAFT: "Finish the booking to send it to us.",
+  PENDING_PAYMENT: "Complete the payment to confirm the booking.",
+  BOOKED: "Our team picks it up for processing next.",
+  PROCESSING: "Next, it is handed over for transport and the tracking number appears here.",
+  DOCUMENTS_PENDING: "Send the documents our team asked for. Check your email for the list.",
+  IN_TRANSIT: "Next, it goes out for delivery at the destination.",
+  CUSTOMS_HOLD: "Our team is working with customs and will contact you if anything is needed.",
+  ON_HOLD: "Our team will be in touch with details.",
+  OUT_FOR_DELIVERY: "The receiver should get it today.",
+  DELIVERED: "Nothing left to do. Your invoice and documents are below.",
+  CANCELLED: "Nothing left to do. Contact support if you need help.",
+};
+
+function trackingNumberOf(s: Awaited<ShipmentPromise>) {
+  // Whichever waybill is on file, in the same order StatusSection and the
+  // tracker use.
+  return s.mode === "DOMESTIC"
+    ? s.domesticAwbNumber
+    : (s.intlAwbNumber ?? s.hawbNumber ?? s.mawbNumber);
+}
+
+/** The receiver's link, once the shipment is paid for (lib/tracking/publicTrack.ts refuses earlier ones). */
+function sharePathOf(s: { shipmentNumber: string; status: ShipmentStatus }) {
+  return s.status === "DRAFT" || s.status === "PENDING_PAYMENT" ? null : shareTrackingPath(s.shipmentNumber);
+}
+
+function StatusHeroV2({ s }: { s: Awaited<ShipmentPromise> }) {
+  const cfg = STATUS_CONFIG[s.status];
+  const { cancelled } = getJourneyState(s.status);
+  const trackingNumber = trackingNumberOf(s);
+  const needsYou = s.status === "DOCUMENTS_PENDING" || s.status === "PENDING_PAYMENT" || s.status === "DRAFT";
+
+  return (
+    <section
+      aria-label="Current status"
+      className="hidden space-y-6 rounded-xl bg-card p-6 shadow-raised ring-1 ring-border v2:block"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0 max-w-2xl">
+          <p className="text-meta text-muted-foreground">Current status</p>
+          <p className="mt-1 flex items-center gap-2.5 text-lead text-foreground">
+            <span className={cn("size-2.5 shrink-0 rounded-full", cfg.dotClassName)} />
+            {cfg.label}
+          </p>
+          <p className="mt-1 text-body text-muted-foreground">{cfg.description}</p>
+          <p
+            className={cn(
+              "mt-3 flex items-center gap-1.5 text-label",
+              needsYou ? "text-tone-warning" : "text-foreground",
+            )}
+          >
+            <ArrowRight className="size-3.5 shrink-0" />
+            {NEXT_STEP[s.status]}
+          </p>
+        </div>
+
+        <div className="shrink-0 text-right">
+          <p className="text-meta text-muted-foreground">Tracking number</p>
+          <p
+            className={cn(
+              "mt-1 h-6",
+              trackingNumber
+                ? "font-mono text-base font-semibold tracking-tight text-foreground"
+                : "text-body leading-6 text-muted-foreground",
+            )}
+          >
+            {trackingNumber ?? "Not added yet"}
+            {trackingNumber && (
+              <CopyIcon value={trackingNumber} label="Tracking number" className="ml-1 -mr-1 align-[-0.3em]" />
+            )}
+          </p>
+          {s.status !== "DRAFT" && (
+            <TrackingActions className="mt-3" shipmentNumber={s.shipmentNumber} sharePath={sharePathOf(s)} />
+          )}
+        </div>
+      </div>
+
+      {!cancelled && <JourneyRail currentStatus={s.status} />}
+    </section>
+  );
+}
+
 async function StatusSection({
   shipmentPromise,
 }: {
@@ -776,7 +876,7 @@ async function StatusSection({
     : (s.intlAwbNumber ?? s.hawbNumber ?? s.mawbNumber);
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 v2:hidden">
       <SectionTitle>Status</SectionTitle>
 
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -806,7 +906,13 @@ async function StatusSection({
             )}
           >
             {trackingNumber ?? "Not added yet"}
+            {trackingNumber && (
+              <CopyIcon value={trackingNumber} label="Tracking number" className="ml-1 -mr-1 align-[-0.3em]" />
+            )}
           </p>
+          {s.status !== "DRAFT" && (
+            <TrackingActions className="mt-3" shipmentNumber={s.shipmentNumber} sharePath={sharePathOf(s)} />
+          )}
         </div>
       </div>
 
@@ -1671,9 +1777,13 @@ export default async function ShipmentDetailPage({
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
               All shipments
             </Link>
-            <Suspense fallback={<QuickDownloadsSkeleton />}>
-              <QuickDownloads shipmentPromise={shipmentPromise} />
-            </Suspense>
+            <div className="flex items-center gap-2">
+              {/* Needs only the id, so it is never behind the loading state. */}
+              <BookAgainButton shipmentId={id} />
+              <Suspense fallback={<QuickDownloadsSkeleton />}>
+                <QuickDownloads shipmentPromise={shipmentPromise} />
+              </Suspense>
+            </div>
           </div>
 
           <div className="mt-8 space-y-12">

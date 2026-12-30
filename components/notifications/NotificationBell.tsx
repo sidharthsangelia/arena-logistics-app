@@ -106,10 +106,13 @@ export function NotificationBell({
 
           {badgeLabel && (
             <span
+              // Remounts when the count changes, which replays the pop.
+              key={badgeLabel}
               className={cn(
-                "absolute -top-0.5 -right-0.5 flex min-w-[17px] items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums text-white",
+                "motion-safe:v2:animate-pop-in absolute -top-0.5 -right-0.5 flex min-w-[17px] items-center justify-center rounded-full px-1 text-[10px] v2:text-xs font-semibold tabular-nums text-white",
                 "h-[17px] leading-none",
-                hasCritical ? "bg-red-600" : "bg-slate-900",
+                // bg-foreground flips to near-white in dark, so its text flips too.
+                hasCritical ? "bg-red-600" : "bg-foreground dark:text-background",
               )}
               aria-hidden="true"
             >

@@ -184,12 +184,12 @@ export default function DomesticRateResultsList({
     <div className="space-y-4">
       {/* ── Vendor errors ── */}
       {vendorErrors.length > 0 && (
-        <Alert variant="default" className="border-amber-300 bg-amber-50">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <AlertTitle className="text-amber-800">
+        <Alert variant="default" className="border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <AlertTitle className="text-amber-800 dark:text-amber-300">
             Some carriers had no matching rate
           </AlertTitle>
-          <AlertDescription className="text-amber-700 space-y-1 mt-1">
+          <AlertDescription className="text-amber-700 space-y-1 mt-1 dark:text-amber-400">
             {vendorErrors.map((err) => (
               <p key={err.vendorId} className="text-sm">
                 <span className="font-medium">{err.vendorName}</span>:{" "}
@@ -205,20 +205,20 @@ export default function DomesticRateResultsList({
           {/* ── Stats bar ── */}
           {stats && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border bg-white dark:bg-slate-950 px-3 py-2.5">
-                <p className="text-[10px] uppercase tracking-wide text-slate-400">
+              <div className="rounded-lg border bg-card px-3 py-2.5">
+                <p className="text-[10px] uppercase tracking-wide text-subtle-foreground">
                   Quotes found
                 </p>
-                <p className="text-lg font-semibold text-slate-800">
+                <p className="text-lg font-semibold text-foreground">
                   {stats.count}
                 </p>
               </div>
               {stats.cheapest && (
-                <div className="rounded-lg border bg-emerald-50 border-emerald-200 px-3 py-2.5">
+                <div className="rounded-lg border bg-emerald-50 border-emerald-200 px-3 py-2.5 dark:bg-emerald-950/40 dark:border-emerald-900">
                   <p className="text-[10px] uppercase tracking-wide text-emerald-500">
                     Best price
                   </p>
-                  <p className="text-lg font-semibold text-emerald-700">
+                  <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-400">
                     {new Intl.NumberFormat("en-IN", {
                       style: "currency",
                       currency: stats.cheapest.currency,
@@ -231,11 +231,11 @@ export default function DomesticRateResultsList({
                 </div>
               )}
               {stats.fastest && (
-                <div className="rounded-lg border bg-purple-50 border-purple-200 px-3 py-2.5">
+                <div className="rounded-lg border bg-purple-50 border-purple-200 px-3 py-2.5 dark:bg-purple-950/40 dark:border-purple-900">
                   <p className="text-[10px] uppercase tracking-wide text-purple-500">
                     Fastest
                   </p>
-                  <p className="text-lg font-semibold text-purple-700">
+                  <p className="text-lg font-semibold text-purple-700 dark:text-purple-400">
                     {stats.fastest.tatDays} day
                     {stats.fastest.tatDays !== 1 ? "s" : ""}
                   </p>
@@ -244,11 +244,11 @@ export default function DomesticRateResultsList({
                   </p>
                 </div>
               )}
-              <div className="rounded-lg border bg-white dark:bg-slate-950 px-3 py-2.5">
-                <p className="text-[10px] uppercase tracking-wide text-slate-400">
+              <div className="rounded-lg border bg-card px-3 py-2.5">
+                <p className="text-[10px] uppercase tracking-wide text-subtle-foreground">
                   Showing
                 </p>
-                <p className="text-lg font-semibold text-slate-800">
+                <p className="text-lg font-semibold text-foreground">
                   {stats.filtered} / {stats.count}
                 </p>
               </div>
@@ -256,10 +256,10 @@ export default function DomesticRateResultsList({
           )}
 
           {/* ── Toolbar ── */}
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white dark:bg-slate-950 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2.5">
             {/* Sort */}
             <div className="flex items-center gap-1.5">
-              <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+              <ArrowUpDown className="h-3.5 w-3.5 text-subtle-foreground" />
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
                 <SelectTrigger className="h-8 w-44 text-xs">
                   <SelectValue />
@@ -283,7 +283,7 @@ export default function DomesticRateResultsList({
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     activeCarriers.includes(c.id)
                       ? "border-primary bg-muted text-foreground"
-                      : "border-slate-200 text-slate-500 hover:bg-muted/50"
+                      : "border-border text-muted-foreground hover:bg-muted/50"
                   }`}
                 >
                   {c.name}
@@ -297,7 +297,7 @@ export default function DomesticRateResultsList({
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
-                  className={`p-1.5 ${viewMode === "grid" ? "bg-muted text-foreground" : "text-slate-400 hover:bg-muted/50"}`}
+                  className={`p-1.5 ${viewMode === "grid" ? "bg-muted text-foreground" : "text-subtle-foreground hover:bg-muted/50"}`}
                   aria-label="Grid view"
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
@@ -305,7 +305,7 @@ export default function DomesticRateResultsList({
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  className={`p-1.5 ${viewMode === "list" ? "bg-muted text-foreground" : "text-slate-400 hover:bg-muted/50"}`}
+                  className={`p-1.5 ${viewMode === "list" ? "bg-muted text-foreground" : "text-subtle-foreground hover:bg-muted/50"}`}
                   aria-label="List view"
                 >
                   <List className="h-3.5 w-3.5" />
@@ -331,7 +331,7 @@ export default function DomesticRateResultsList({
 
           {/* Compare hint */}
           {compareMode && (
-            <div className="flex items-center justify-between rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700">
+            <div className="flex items-center justify-between rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-400">
               <span>
                 Select up to 3 carriers to compare.{" "}
                 {compareIds.length > 0 && (
@@ -341,7 +341,7 @@ export default function DomesticRateResultsList({
               {compareIds.length > 0 && (
                 <button
                   onClick={clearCompareIds}
-                  className="text-blue-500 underline underline-offset-2 hover:text-blue-700"
+                  className="text-blue-500 underline underline-offset-2 hover:text-blue-700 dark:hover:text-blue-400"
                 >
                   Clear selection
                 </button>
@@ -351,7 +351,7 @@ export default function DomesticRateResultsList({
 
           {/* ── Cards grid / list ── */}
           {processed.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-subtle-foreground">
               No carriers match the active filters.
             </p>
           ) : (
@@ -398,7 +398,7 @@ export default function DomesticRateResultsList({
         </>
       ) : (
         vendorErrors.length === 0 && (
-          <p className="py-8 text-center text-sm text-slate-400">
+          <p className="py-8 text-center text-sm text-subtle-foreground">
             No quotes returned. Try adjusting the shipment details.
           </p>
         )

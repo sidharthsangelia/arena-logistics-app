@@ -65,7 +65,7 @@ export default async function EditManualInvoicePage({
   const issuer = getInvoiceIssuer();
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6 py-8">
+    <div className="mx-auto max-w-[1400px] px-6 py-8 v2:lg:px-8">
       <div className="mb-6">
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
           <Link
@@ -79,7 +79,7 @@ export default async function EditManualInvoicePage({
             {correcting ? invoice.invoiceNumber : "Invoices"}
           </Link>
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
           {correcting ? `Correct ${invoice.invoiceNumber}` : "Draft invoice"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">

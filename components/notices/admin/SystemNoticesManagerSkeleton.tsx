@@ -25,7 +25,7 @@ export function SystemNoticesManagerSkeleton({ rows = 5 }: { rows?: number }) {
         <Skeleton className="h-8 w-28 rounded-md" />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border bg-white">
+      <div className="overflow-x-auto rounded-lg border bg-white dark:bg-card v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <Table>
           <TableHeader>
             <TableRow>

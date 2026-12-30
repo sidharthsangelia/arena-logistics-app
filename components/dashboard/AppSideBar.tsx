@@ -40,6 +40,7 @@ import {
   BookUser,
   LifeBuoy,
   Landmark,
+  Plus,
 } from "lucide-react";
 
 import { useHelpUnread } from "@/components/help/HelpUnread";
@@ -404,6 +405,9 @@ export interface AppSidebarProps {
   /** Newest What's new release this viewer has entries in. Drives the unread
    *  dot on Help & Docs. Computed server-side so no changelog text ships. */
   latestHelpVersion?: string | null;
+  /** The redesigned look is on (lib/ui/themeFlag.ts). Tenant only: Book
+   *  shipment becomes a button at the top instead of a row in Shipping. */
+  uiV2?: boolean;
 }
 
 // Tenant nav visibility by org classification.
@@ -604,6 +608,13 @@ function NavItemRow({
           // the dark pill.
           "data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground",
           "data-active:hover:[&_svg]:text-sidebar-primary-foreground",
+          // New look (theme-v2): a blue-soft row with blue text and icon instead
+          // of the dark pill. The icon and hover rules need restating, or the
+          // white icon from the pill above lands on the light background.
+          "v2:data-active:bg-primary-soft v2:data-active:text-primary-soft-foreground v2:data-active:shadow-none",
+          "v2:data-active:[&_svg]:text-primary-soft-foreground",
+          "v2:data-active:hover:bg-primary-soft v2:data-active:hover:text-primary-soft-foreground",
+          "v2:data-active:hover:[&_svg]:text-primary-soft-foreground",
         )}
       >
         <Link href={href} className={indicator ? "relative" : undefined}>
@@ -700,11 +711,12 @@ export function AppSidebar({
   isArenaAdmin = false,
   canSeeLedger = false,
   latestHelpVersion = null,
+  uiV2 = false,
 }: AppSidebarProps) {
   const { subtitle } = NAV_CONFIGS[variant];
 
   const pathname = usePathname();
-  const { isMobile } = useSidebar();
+  const { isMobile, state: sidebarState } = useSidebar();
   const { organization } = useOrganization();
   const { user } = useUser();
 
@@ -734,10 +746,18 @@ export function AppSidebar({
   // Filter nav down to what this viewer is allowed: tenant items by org
   // classification, arena items by role. Sections that end up empty are dropped
   // so no stray heading is left behind with nothing under it.
-  const sections = useMemo(
-    () => visibleNavSections(variant, { isBA, isArenaAdmin, canSeeLedger }),
-    [variant, isBA, isArenaAdmin, canSeeLedger],
-  );
+  // The redesign lifts Book shipment out of the list into a button above it
+  // (docs/uiUxReview.md 6, decision D7), so the row would only repeat it.
+  const showBookButton = uiV2 && variant === "tenant";
+  const sections = useMemo(() => {
+    const all = visibleNavSections(variant, { isBA, isArenaAdmin, canSeeLedger });
+    if (!showBookButton) return all;
+    return all.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => item.href !== "/book"),
+    }));
+  }, [variant, isBA, isArenaAdmin, canSeeLedger, showBookButton]);
+  const bookHref = resolveNavHref(basePath, "/book");
 
   const helpHref = resolveNavHref(basePath, "/help");
   const helpActive = pathname === helpHref || pathname.startsWith(`${helpHref}/`);
@@ -883,6 +903,31 @@ export function AppSidebar({
           The same 12px gutter in both states, so the icon column never moves
           (see Rail geometry above). */}
       <SidebarContent className="gap-0 px-3 pb-3">
+        {showBookButton && (
+          <div className={cn("pb-3", RAIL_SPACING)}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  href={bookHref}
+                  aria-label="Book shipment"
+                  className={cn(
+                    "flex h-9 w-full items-center gap-3 overflow-hidden rounded-md bg-primary px-[11px] text-sm font-medium text-primary-foreground shadow-raised transition-colors hover:bg-primary/90",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
+                    "group-data-[collapsible=icon]:w-10",
+                    pathname === bookHref && "ring-2 ring-primary/30 ring-offset-2 ring-offset-sidebar",
+                  )}
+                >
+                  <Plus className="size-4.5 shrink-0" />
+                  <span className={cn("truncate", RAIL_FADE)}>Book shipment</span>
+                </Link>
+              </TooltipTrigger>
+              {/* Only on the collapsed rail, where the label is hidden. */}
+              {sidebarState === "collapsed" && !isMobile && (
+                <TooltipContent side="right">Book shipment</TooltipContent>
+              )}
+            </Tooltip>
+          </div>
+        )}
         {sections.map((section, index) => (
           <Fragment key={section.id}>
             {/* The rail has no group headings, so a hairline is what keeps the
@@ -916,6 +961,8 @@ export function AppSidebar({
                 <SidebarGroupLabel
                   className={cn(
                     "h-7 whitespace-nowrap px-[11px] text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/45 group-data-[collapsible=icon]:-mt-7",
+                    // New look: a quiet sentence-case label instead of caps.
+                    "v2:text-meta v2:font-medium v2:normal-case v2:tracking-normal v2:text-sidebar-foreground/50",
                     RAIL_SPACING,
                   )}
                 >

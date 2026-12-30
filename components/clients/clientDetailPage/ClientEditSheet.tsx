@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Client } from "@/generated/prisma";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,12 +25,12 @@ import {
   clientSchema,
   type ClientFormValues,
 } from "@/lib/validations/clients.schema";
+import type { ClientEditFields } from "@/lib/clients/editFields";
 
 export default function ClientEditSheet({
   client,
 }: {
-  /** aadhaarEncrypted is never loaded for the browser (see utils/db.ts). */
-  client: Omit<Client, "aadhaarEncrypted">;
+  client: ClientEditFields;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -151,7 +150,7 @@ export default function ClientEditSheet({
               <Separator />
 
               <section className="space-y-3">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="text-[10px] v2:text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:normal-case v2:tracking-normal">
                   Contact
                 </p>
                 <div className="space-y-1.5">
@@ -178,7 +177,7 @@ export default function ClientEditSheet({
               <Separator />
 
               <section className="space-y-3">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="text-[10px] v2:text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:normal-case v2:tracking-normal">
                   Address
                 </p>
                 <div className="space-y-1.5">
@@ -236,7 +235,7 @@ export default function ClientEditSheet({
 
               <section className="space-y-3">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="text-[10px] v2:text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:normal-case v2:tracking-normal">
                     Identity numbers
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -291,7 +290,7 @@ export default function ClientEditSheet({
               <Separator />
 
               <section className="space-y-3">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="text-[10px] v2:text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:normal-case v2:tracking-normal">
                   Notes
                 </p>
                 <Textarea

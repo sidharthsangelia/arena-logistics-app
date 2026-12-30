@@ -18,7 +18,7 @@ export interface ConfigVersionRow {
 export function SettingsHeader({ liveVersion, tiersOn }: { liveVersion: string | null; tiersOn: boolean | null }) {
   return (
     <div className="mb-6">
-      <h1 className="text-2xl font-bold tracking-tight">Rewards settings</h1>
+      <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Rewards settings</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Change the program&apos;s numbers, try them against the last months of bookings, then publish them as a new version.
         Every booking records the version it used.

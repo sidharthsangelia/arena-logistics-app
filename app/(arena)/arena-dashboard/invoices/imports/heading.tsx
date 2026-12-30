@@ -17,7 +17,7 @@ export function ImportsHeading() {
         </Link>
       </Button>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Bulk import</h1>
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Bulk import</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           Upload a vendor&apos;s shipment sheet, choose which customer each block of
           rows is billed to and the markup on each charge, then issue one invoice

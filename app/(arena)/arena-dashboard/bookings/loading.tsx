@@ -17,10 +17,10 @@ import {
  */
 export default function BookingsLoading() {
   return (
-    <div className="mx-auto max-w-screen-2xl px-6 py-8 space-y-6">
+    <div className="mx-auto max-w-screen-2xl px-6 py-8 space-y-6 v2:max-w-none v2:lg:px-8">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
             International bookings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

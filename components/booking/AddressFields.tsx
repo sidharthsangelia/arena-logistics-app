@@ -205,14 +205,14 @@ export function AddressFields({
       {/* Autofill status for the postal lookup */}
       <p aria-live="polite" className="-mt-1">
         {lookupState === "found" && (
-          <span className="flex items-center gap-1 text-xs text-green-600">
+          <span className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
             <Check className="h-3 w-3" />
             City and state filled in from the {lockedCountry ? "pincode" : "postal code"}.
             Edit if anything looks off.
           </span>
         )}
         {lookupState === "not_found" && postalCode.trim().length >= 3 && (
-          <span className="flex items-center gap-1 text-xs text-amber-600">
+          <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
             <AlertCircle className="h-3 w-3" />
             We couldn&apos;t match that {lockedCountry ? "pincode" : "postal code"}.
             Please type the city and state.

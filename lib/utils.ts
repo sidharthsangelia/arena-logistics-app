@@ -1,6 +1,19 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
 import type { OrgPlan, QuoteStatus } from "@/generated/prisma";
+
+// The redesign's type scale (app/globals.css @theme). Without this,
+// tailwind-merge reads `text-label` as a colour and drops it when a real
+// colour class sits next to it.
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [
+        { text: ["display", "title", "lead", "heading", "body", "label", "meta"] },
+      ],
+    },
+  },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

@@ -69,7 +69,7 @@ const EMAIL_EVENT_CONFIG: Record<
 export function EmailEventBadge({ event }: { event: EmailEvent | null }) {
   if (!event) {
     return (
-      <span className="text-[11px] text-muted-foreground">No event yet</span>
+      <span className="text-[11px] v2:text-xs text-muted-foreground">No event yet</span>
     );
   }
 
@@ -81,7 +81,7 @@ export function EmailEventBadge({ event }: { event: EmailEvent | null }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <span
-            className={`inline-flex cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${config.className}`}
+            className={`inline-flex cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-[11px] v2:text-xs font-medium ${config.className}`}
           >
             <Icon className="h-3 w-3" />
             {config.label}

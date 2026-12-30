@@ -64,8 +64,13 @@ export function NotificationHistory({
 
   function handleMarkAll() {
     startTransition(async () => {
-      await markAllNotificationsReadAction();
-      toast.success("Marked as read");
+      try {
+        await markAllNotificationsReadAction();
+      } catch {
+        toast.error("Could not mark them as read", { description: "Please try again." });
+        return;
+      }
+      toast.success("All marked as read");
       // The action does not revalidate this route: the bell reads through a
       // different path, and refreshing here is what brings the page's own rows and
       // its unread count back in step.

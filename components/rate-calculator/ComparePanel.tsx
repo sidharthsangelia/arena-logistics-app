@@ -68,10 +68,10 @@ export default function ComparePanel() {
   if (selected.length < 2) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 border-t bg-white shadow-2xl">
+    <div className="fixed bottom-0 left-0 right-0 z-50 border-t bg-card shadow-2xl">
       <div className="max-w-5xl mx-auto px-6 py-4">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-sm font-semibold text-foreground">
             Comparing {selected.length} option{selected.length !== 1 ? "s" : ""}
           </p>
           <Button
@@ -94,11 +94,11 @@ export default function ComparePanel() {
             return (
               <div
                 key={id}
-                className="relative rounded-lg border border-slate-200 bg-slate-50 p-3"
+                className="relative rounded-lg border border-border bg-canvas p-3"
               >
                 <button
                   onClick={() => toggleCompareId(id)}
-                  className="absolute right-2 top-2 text-slate-300 hover:text-slate-500 transition-colors"
+                  className="absolute right-2 top-2 text-subtle-foreground hover:text-muted-foreground transition-colors"
                   aria-label={`Remove ${q.productName} from comparison`}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -112,24 +112,24 @@ export default function ComparePanel() {
                   Renders nothing for every other vendor.
                 */}
                 {isArena && (
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400 mb-1">
+                  <p className="text-[10px] font-medium uppercase tracking-wide text-subtle-foreground mb-1">
                     {q.vendorName}
                     {sourcingAccountShortLabel(q.courierId) && (
-                      <span className="text-slate-400/80">
+                      <span className="text-subtle-foreground">
                         {" · "}
                         {sourcingAccountShortLabel(q.courierId)}
                       </span>
                     )}
                   </p>
                 )}
-                <p className="text-sm font-semibold text-slate-800 pr-5 leading-snug mb-2">
+                <p className="text-sm font-semibold text-foreground pr-5 leading-snug mb-2">
                   {displayServiceName(q.productName, isArena)}
                 </p>
 
-                <div className="space-y-1 text-xs text-slate-500">
+                <div className="space-y-1 text-xs text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Price (incl.)</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-foreground">
                       {fmt(q.totalWithTax, q.currency)}
                     </span>
                   </div>

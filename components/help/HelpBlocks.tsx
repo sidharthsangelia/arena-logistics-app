@@ -30,7 +30,7 @@ export function HelpBlocks({
   ctx: HelpLinkContext;
 }) {
   return (
-    <div className="space-y-5 text-sm leading-relaxed text-muted-foreground">
+    <div className="space-y-5 text-sm leading-relaxed text-muted-foreground v2:text-[0.9375rem] v2:leading-7 v2:text-foreground/80">
       {blocks.map((block, i) => {
         const variant = blockAudienceLabel(block, audience);
         const body = <Block block={block} ctx={ctx} />;
@@ -52,7 +52,7 @@ function Block({ block, ctx }: { block: HelpBlock; ctx: HelpLinkContext }) {
   switch (block.type) {
     case "heading":
       return (
-        <h2 className="pt-2 text-base font-semibold text-foreground">
+        <h2 className="pt-2 text-base font-semibold text-foreground v2:pt-4 v2:text-lead">
           <HelpText text={block.text} ctx={ctx} />
         </h2>
       );
@@ -82,7 +82,7 @@ function Block({ block, ctx }: { block: HelpBlock; ctx: HelpLinkContext }) {
         <ol className="space-y-4">
           {block.items.map((step, i) => (
             <li key={i} className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-semibold text-foreground">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-semibold text-foreground v2:mt-0.5 v2:border-transparent v2:bg-primary-soft v2:text-primary-soft-foreground">
                 {i + 1}
               </span>
               <div className="min-w-0 pt-0.5">
@@ -105,13 +105,15 @@ function Block({ block, ctx }: { block: HelpBlock; ctx: HelpLinkContext }) {
       return (
         <Alert
           className={cn(
+            "v2:rounded-xl v2:border-0 v2:bg-muted/50 v2:ring-1 v2:ring-border",
             block.tone === "warning" &&
-              "border-amber-200 bg-amber-50/60 text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 [&>svg]:text-amber-600",
+              "border-amber-200 bg-amber-50/60 text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 [&>svg]:text-amber-600 v2:bg-tone-warning/8 v2:text-foreground v2:ring-tone-warning/30 v2:[&>svg]:text-tone-warning-foreground",
+            block.tone === "tip" && "v2:bg-primary-soft/60 v2:ring-primary/20 v2:[&>svg]:text-primary",
           )}
         >
           <Icon />
           {block.title && <AlertTitle>{block.title}</AlertTitle>}
-          <AlertDescription className={cn(block.tone === "warning" && "text-amber-900/90 dark:text-amber-200/90")}>
+          <AlertDescription className={cn(block.tone === "warning" && "text-amber-900/90 dark:text-amber-200/90 v2:text-foreground/80")}>
             <p>
               <HelpText text={block.text} ctx={ctx} />
             </p>
@@ -122,7 +124,7 @@ function Block({ block, ctx }: { block: HelpBlock; ctx: HelpLinkContext }) {
 
     case "table":
       return (
-        <div className="overflow-x-auto rounded-md border bg-background">
+        <div className="overflow-x-auto rounded-md border bg-background v2:rounded-xl v2:border-0 v2:bg-card v2:ring-1 v2:ring-border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -162,8 +164,9 @@ function Block({ block, ctx }: { block: HelpBlock; ctx: HelpLinkContext }) {
               <div
                 className={cn(
                   "rounded-md border bg-background px-2.5 py-1.5",
-                  stage.tone === "success" && "border-emerald-200 dark:border-emerald-900",
-                  stage.tone === "warning" && "border-amber-200 dark:border-amber-900",
+                  "v2:rounded-lg v2:bg-card",
+                  stage.tone === "success" && "border-emerald-200 dark:border-emerald-900 v2:border-tone-success/40",
+                  stage.tone === "warning" && "border-amber-200 dark:border-amber-900 v2:border-tone-warning/40",
                 )}
               >
                 <p className="text-xs font-medium text-foreground">{stage.label}</p>
@@ -179,7 +182,7 @@ function Block({ block, ctx }: { block: HelpBlock; ctx: HelpLinkContext }) {
 
     case "faq":
       return (
-        <dl className="divide-y rounded-md border bg-background">
+        <dl className="divide-y rounded-md border bg-background v2:rounded-xl v2:border-0 v2:bg-card v2:ring-1 v2:ring-border">
           {block.items.map((item, i) => (
             <div key={i} className="space-y-1 p-4">
               <dt className="font-medium text-foreground">

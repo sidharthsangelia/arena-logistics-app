@@ -30,7 +30,7 @@ export function SweepHeroSkeleton() {
         <Skeleton className="h-9 w-32 rounded-md" />
       </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <dl className="stat-strip mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {["Status", "Lanes reported", "Rates stored", "Took"].map((label) => (
           <div key={label} className="rounded-lg border p-4">
             <dt className="text-xs text-muted-foreground">{label}</dt>

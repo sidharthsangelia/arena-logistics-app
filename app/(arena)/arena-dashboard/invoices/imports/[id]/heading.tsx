@@ -13,7 +13,7 @@ export function ImportHeading() {
           Bulk import
         </Link>
       </Button>
-      <h1 className="mb-4 text-2xl font-bold tracking-tight">Import</h1>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Import</h1>
     </>
   );
 }

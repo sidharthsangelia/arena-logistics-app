@@ -238,7 +238,7 @@ function NeedsAttention({
   return (
     <div
       className={cn(
-        "rounded-lg border border-l-4 bg-muted/20 px-5 py-4",
+        "rounded-lg border border-l-4 bg-muted/20 px-5 py-4 v2:rounded-xl v2:border v2:border-l-border v2:bg-card v2:shadow-raised",
         worst === "danger"
           ? "border-l-red-500"
           : worst === "warn"
@@ -426,7 +426,7 @@ export default async function DomesticBookingDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-6 py-8">
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-8 v2:lg:px-8">
       {/* ── Back ── */}
       <Link
         href="/arena-dashboard/domestic-bookings"
@@ -438,13 +438,13 @@ export default async function DomesticBookingDetailPage({
 
       {/* ── Hero. No card — the status colour stays as the accent rule down the
           left, which is the part ops reads from across the room. ── */}
-      <header className={cn("border-l-4 pl-5", STATUS_ACCENT[s.status])}>
+      <header className={cn("border-l-4 pl-5 v2:border-l-0 v2:pl-0", STATUS_ACCENT[s.status])}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <CopyButton
             value={s.shipmentNumber}
             label="Shipment number"
             mono
-            className="text-2xl font-bold tracking-tight sm:text-3xl"
+            className="text-2xl font-bold tracking-tight sm:text-3xl v2:text-display v2:font-semibold"
           />
           <Badge
             variant="outline"
@@ -455,13 +455,13 @@ export default async function DomesticBookingDetailPage({
           {/* COD and deferred payment change what has to happen at handover, so
               they stay as chips rather than sinking into a line of prose. */}
           {s.codEnabled && (
-            <Badge variant="outline" className="gap-1 px-2 py-0.5 text-[11px]">
+            <Badge variant="outline" className="gap-1 px-2 py-0.5 text-[11px] v2:text-xs">
               <Banknote className="h-3 w-3" />
               COD {fmtMoney(s.codAmount, "INR")}
             </Badge>
           )}
           {s.paymentDeferred && (
-            <Badge variant="outline" className="gap-1 px-2 py-0.5 text-[11px]">
+            <Badge variant="outline" className="gap-1 px-2 py-0.5 text-[11px] v2:text-xs">
               <Wallet className="h-3 w-3" />
               Payment deferred
             </Badge>
@@ -578,7 +578,7 @@ export default async function DomesticBookingDetailPage({
                     className="flex items-start gap-2.5 py-2.5 text-sm first:pt-0 last:pb-0"
                   >
                     {attached ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     ) : required ? (
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
                     ) : (
@@ -673,7 +673,7 @@ export default async function DomesticBookingDetailPage({
                 markup, snapshotted at booking.
               </p>
               {s.codEnabled && (
-                <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300">
+                <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300 v2:border-l-0">
                   Separately, the courier collects{" "}
                   {fmtMoney(s.codAmount, "INR")} from the receiver and Shipmozo
                   remits it. That is the goods value, not our freight, and it is

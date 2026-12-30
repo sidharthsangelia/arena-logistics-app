@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { auth } from "@clerk/nextjs/server";
 
 import { resolveHelpAudience } from "@/lib/help/audience.server";
-import { getArticleForPath, getRelatedFor, getSearchIndex } from "@/lib/help/registry";
+import { getArticle, getArticleForPath, getRelatedFor, getSearchIndex } from "@/lib/help/registry";
 
 // No type exports from this file: Turbopack treats every export of a
 // "use server" module as an action. Result types live in lib/help/types.ts.
@@ -46,6 +46,24 @@ export async function getPageHelpAction(pathname: string) {
       tags: { location: "getPageHelpAction" },
       extra: { pathname },
     });
+    return null;
+  }
+}
+
+/**
+ * One guide by slug, for the "?" hints on tricky steps (components/help/
+ * HelpHint.tsx). Filtered for the caller like every other read: a slug the
+ * caller may not read comes back as no article.
+ */
+export async function getHelpArticleAction(slug: string) {
+  const { userId } = await auth();
+  if (!userId || typeof slug !== "string" || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  try {
+    const audience = await resolveHelpAudience();
+    return { audience, article: getArticle(slug, audience) };
+  } catch (error) {
+    console.error("getHelpArticleAction failed", error);
+    Sentry.captureException(error, { tags: { location: "getHelpArticleAction" }, extra: { slug } });
     return null;
   }
 }

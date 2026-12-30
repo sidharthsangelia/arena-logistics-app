@@ -55,7 +55,7 @@ export function ProfileTabSkeleton() {
       {/* The panel says whether anything is outstanding, which is entirely a
           lookup, so the border stays neutral rather than guessing a colour and
           repainting it a moment later. */}
-      <div className="flex items-start gap-3 rounded-xl border p-4">
+      <div className="flex items-start gap-3 rounded-xl border p-4 v2:border-0 v2:ring-1 v2:ring-border">
         <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
         <div className="space-y-2 py-0.5">
           <Skeleton className="h-4 w-56" />
@@ -99,7 +99,7 @@ export function ProfileTabSkeleton() {
 export function ClientEmailsTabSkeleton() {
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between v2:border-0 v2:ring-1 v2:ring-border">
         <div className="flex gap-3">
           <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
           <div className="space-y-2 py-0.5">

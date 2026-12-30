@@ -55,6 +55,7 @@ function fmtDate(d: Date): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -178,7 +179,7 @@ export function KycDocsCard({
     <section>
       <details open={needsAttention || undefined} className="group">
         <summary className="flex cursor-pointer list-none items-center gap-2 border-b pb-2.5 [&::-webkit-details-marker]:hidden">
-          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
             <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
             KYC documents
             <span className="hidden truncate font-normal normal-case tracking-normal sm:inline">

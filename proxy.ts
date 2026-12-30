@@ -18,8 +18,13 @@ const isPublicRoute = createRouteMatcher([
   // request that has no Clerk session and never will, so a correctly-keyed
   // partner call would be rejected before our own key check ever ran — and the
   // failure would read as an auth bug on their side.
-  "/api/v1(.*)"
+  "/api/v1(.*)",
+  // The receiver's tracking link. Its signature is the access check
+  // (lib/tracking/shareLink.ts); the person opening it has no account.
+  "/t/(.*)",
 ]);
+
+const isShareTrackRoute = createRouteMatcher(["/t/(.*)"]);
 
 const isArenaRoute = createRouteMatcher(["/arena-dashboard(.*)"]);
 const isTenantRoute = createRouteMatcher(["/((?!api).*)"]); // excludes all /api/* paths
@@ -74,6 +79,9 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   // ── 3. Prevent Arena staff from accessing tenant routes ───────
+  // A tracking link is for anyone, Arena staff opening one from a chat included.
+  if (isShareTrackRoute(req)) return;
+
   if (isTenantRoute(req) && orgId === ARENA_ORG_ID) {
     return NextResponse.redirect(new URL("/arena-dashboard", req.url));
   }

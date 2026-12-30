@@ -9,6 +9,8 @@ import {
 import { getOrgShell } from "@/utils/tenant";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { uiV2Class, uiV2Enabled } from "@/lib/ui/themeFlag";
+import { UiV2Marker } from "@/components/ui/ui-v2-marker";
 import { Suspense } from "react";
 import { ProfileCompletionBanner } from "@/components/profile/ProfileComplettionBanner";
 import { SystemNoticeBar } from "@/components/notices/SystemNoticeBar";
@@ -49,12 +51,15 @@ export default async function DashboardLayout({
   if (!org) redirect("/onboarding");
 
   return (
-    <main>
+    // theme-v2 switches on the redesigned look (lib/ui/themeFlag.ts).
+    <main className={uiV2Class()}>
+      <UiV2Marker enabled={uiV2Enabled()} />
       <SidebarProvider>
         <AppSidebar
           variant="tenant"
           basePath="/"
           isBusinessAssociate={org.isBusinessAssociate}
+          uiV2={uiV2Enabled()}
           latestHelpVersion={getLatestVersionFor(
             org.isBusinessAssociate ? "ba" : "standard",
           )}
@@ -66,9 +71,9 @@ export default async function DashboardLayout({
             container (tables already have one) and the page stays put. */}
         <SidebarInset className="min-w-0">
           {/* Top header bar */}
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-white px-4">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
             <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 h-4" />
+            <Separator orientation="vertical" className="mr-2 h-4 data-vertical:self-center" />
             {/* min-w-0 lets a deep breadcrumb trail shrink rather than push the
                 wallet chip off the right edge of the header. */}
             <div className="min-w-0 flex-1 overflow-hidden">
@@ -109,7 +114,12 @@ export default async function DashboardLayout({
 
           {/* Page content */}
           <ProfileCompletionBanner />
-          <div className="flex-1 overflow-auto bg-slate-50">{children}</div>
+          {/* New look: clip sideways overflow instead of making this a scroll
+              box. The document is what scrolls, and an overflow-auto box that
+              never scrolls still stops `position: sticky` inside it (the
+              booking wizard's step rail). Clip keeps the page from scrolling
+              sideways just the same. */}
+          <div className="flex-1 overflow-auto bg-canvas v2:overflow-visible v2:overflow-x-clip">{children}</div>
         </SidebarInset>
       </SidebarProvider>
     </main>

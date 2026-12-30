@@ -10,6 +10,7 @@ import { getActiveSteps, initialFormData } from "@/hooks/useBookingWizard";
 import type { BookingFormData } from "@/types/booking.types";
 
 import ProgressSteps from "./ProgessSteps";
+import { BookingRailV2 } from "./BookingRailV2";
 import ModeStep from "./steps/ModeStep";
 
 /**
@@ -51,9 +52,13 @@ export default function BookingWizardSkeleton() {
     // swallows clicks without painting a single pixel differently, so the
     // buttons below can render in their real, enabled state instead of a
     // disabled one that would fade back to full opacity at the handover.
-    <div className="mx-auto max-w-6xl py-8" aria-busy inert>
-      <Card>
-        <CardHeader>
+    <div
+      className="mx-auto max-w-6xl py-8 v2:lg:grid v2:lg:grid-cols-[minmax(0,1fr)_17rem] v2:lg:items-start v2:lg:gap-6"
+      aria-busy
+      inert
+    >
+      <Card className="min-w-0">
+        <CardHeader className="v2:lg:hidden">
           <ProgressSteps currentStep={0} steps={steps} />
         </CardHeader>
 
@@ -64,7 +69,8 @@ export default function BookingWizardSkeleton() {
             <div className="flex items-center justify-between border-t pt-6">
               <Button type="button" variant="outline" disabled>
                 <ChevronLeft className="mr-2 h-4 w-4" />
-                Previous
+                <span className="v2:hidden">Previous</span>
+                <span className="hidden v2:inline">Back</span>
               </Button>
 
               {/* Disabled on Previous mirrors the real wizard on step 0; Next
@@ -72,7 +78,8 @@ export default function BookingWizardSkeleton() {
                   the moment the wizard mounts. */}
               <div className="flex flex-col items-end gap-1.5">
                 <Button type="button">
-                  Save &amp; Next
+                  <span className="v2:hidden">Save &amp; Next</span>
+                  <span className="hidden v2:inline">Continue</span>
                   <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
@@ -80,6 +87,8 @@ export default function BookingWizardSkeleton() {
           </div>
         </CardContent>
       </Card>
+
+      <BookingRailV2 steps={steps} currentStep={0} formData={initialFormData} onStepClick={noop} />
     </div>
   );
 }

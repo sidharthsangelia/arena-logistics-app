@@ -30,27 +30,7 @@ import type { Party } from "@/types/booking";
 import { ClientCombobox } from "../ClientComboBox";
 import { AddressFields } from "../AddressFields";
 import { AddressBookControls } from "../AddressBookControls";
-import { EMPTY_CONSIGNOR, selfToConsignor } from "@/lib/booking/consignorPrefill";
-import { clientCompanyName } from "@/lib/clients/clientKind";
-
-// ── Prefill mappers ────────────────────────────────────────────────────────
-
-function clientToConsignor(client: ClientSummary): ConsignorForm {
-  return {
-    contactName: client.contactName ?? "",
-    // Blank for an individual: a sender with a company name is declared to the
-    // carrier as a company. See lib/clients/clientKind.ts.
-    companyName: clientCompanyName(client),
-    email: client.email ?? "",
-    phone: client.phone ?? "",
-    addressLine1: client.addressLine1 ?? "",
-    addressLine2: "",
-    city: client.city ?? "",
-    state: client.state ?? "",
-    postalCode: client.postalCode ?? "",
-    country: client.country ?? "India",
-  };
-}
+import { EMPTY_CONSIGNOR, clientToConsignor, selfToConsignor } from "@/lib/booking/consignorPrefill";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -249,7 +229,7 @@ export function SenderPickupStep({
             individual owes an Aadhaar). Saying so here means nobody is
             surprised two steps later by a document they did not expect.
           */}
-          <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300">
+          <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300 v2:border-l-0">
             {isDomestic
               ? "Fill in the company name if a business is sending this shipment: we will then ask for a GST tax invoice. Leave it blank if an individual is sending, and we will ask for an Aadhaar card instead."
               : "If the sender is an individual, the address must match the Aadhaar card used for KYC. If the sender is a company, the address must match the GST certificate."}

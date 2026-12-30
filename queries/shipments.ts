@@ -113,9 +113,16 @@ const SHIPMENT_SELECT = {
   },
 } satisfies Prisma.ShipmentSelect;
 
-export type ShipmentRow = Prisma.ShipmentGetPayload<{
-  select: typeof SHIPMENT_SELECT;
-}>;
+type ShipmentRecord = Prisma.ShipmentGetPayload<{ select: typeof SHIPMENT_SELECT }>;
+
+/**
+ * Weight and freight as plain numbers. The tables are client components, and a
+ * Prisma Decimal is a class instance that cannot cross that line.
+ */
+export type ShipmentRow = Omit<ShipmentRecord, "totalActualWeightKg" | "quotedTotal"> & {
+  totalActualWeightKg: number | null;
+  quotedTotal: number | null;
+};
 
 // ---------------------------------------------------------------------------
 // Query
@@ -242,12 +249,18 @@ const fetchShipmentsPage = unstable_cache(
     ]);
 
     return {
-      rows,
+      rows: rows.map(
+        (row): ShipmentRow => ({
+          ...row,
+          totalActualWeightKg: row.totalActualWeightKg === null ? null : Number(row.totalActualWeightKg),
+          quotedTotal: row.quotedTotal === null ? null : Number(row.quotedTotal),
+        }),
+      ),
       totalRows,
       pageCount: Math.max(Math.ceil(totalRows / pageSize), 1),
     };
   },
-  ["shipments-page"],
+  ["shipments-page-v2"],
   { revalidate: CACHE_TTL_SECONDS, tags: [SHIPMENTS_LIST_TAG] },
 );
 

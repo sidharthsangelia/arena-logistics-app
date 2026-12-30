@@ -18,16 +18,28 @@ import { cn } from "@/lib/utils";
 export const TRACK_SEARCH_PLACEHOLDER = "ARN260130748291 or AWB number";
 
 /** Page width and padding for every state of the tracking screen. */
-export const TRACK_PAGE = "max-w-2xl mx-auto px-4 py-8 sm:px-6";
+export const TRACK_PAGE = "max-w-2xl v2:max-w-3xl mx-auto px-4 py-8 sm:px-6";
+
+/** Search row sizes. The new look gives the box the weight of the page. */
+export const TRACK_INPUT_V2 = "v2:h-11 v2:text-body";
+export const TRACK_BUTTON_V2 = "v2:h-11 v2:px-5";
 
 export function TrackHeader() {
   return (
-    <div className="mb-6">
-      <h1 className="text-2xl font-bold tracking-tight">Track Shipment</h1>
-      <p className="text-sm text-muted-foreground mt-1">
-        Enter an Arena shipment number or a carrier AWB to see live updates.
-      </p>
-    </div>
+    <>
+      <div className="mb-6 v2:hidden">
+        <h1 className="text-2xl font-bold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Track Shipment</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Enter an Arena shipment number or a carrier AWB to see live updates.
+        </p>
+      </div>
+      <header className="mb-6 hidden space-y-1 v2:block">
+        <h1 className="text-title text-foreground">Track a shipment</h1>
+        <p className="text-body text-muted-foreground">
+          Enter an Arena shipment number or the carrier&apos;s airway bill number.
+        </p>
+      </header>
+    </>
   );
 }
 
@@ -91,7 +103,7 @@ export function StageTrack({
                 <Icon className="h-3.5 w-3.5" />
               </div>
               <p className={cn(
-                "text-[10px] mt-1.5 text-center leading-tight whitespace-nowrap",
+                "text-[10px] v2:text-xs mt-1.5 text-center leading-tight whitespace-nowrap",
                 completed ? "font-semibold text-foreground" : "text-muted-foreground",
               )}>
                 {stage.shortLabel}

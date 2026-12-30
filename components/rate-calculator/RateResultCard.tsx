@@ -16,6 +16,7 @@ import {
   Clock,
   FileText,
   Layers,
+  Loader2,
   TrendingDown,
   Zap,
 } from "lucide-react";
@@ -64,6 +65,9 @@ interface Props {
   isAlternativeFastest?: (quote: RateQuote) => boolean;
   /** Stable React key for a hidden rate. */
   alternativeId?: (quote: RateQuote) => string;
+  /** Start a booking on this rate (docs/uiUxReview.md 7.11). Hidden when absent. */
+  onBook?: () => void;
+  bookPending?: boolean;
 }
 
 // ─── vendor badge colours (visual cue per carrier) ──────────────────────────
@@ -113,6 +117,8 @@ export default function RateResultCard({
   courierLabel,
   isAlternativeFastest,
   alternativeId,
+  onBook,
+  bookPending = false,
 }: Props) {
   const { showCarrierLogo, brandServiceNames } = RATE_VARIANTS[variant];
 
@@ -307,10 +313,30 @@ export default function RateResultCard({
               {quote.charges.length} charge
               {quote.charges.length !== 1 ? "s" : ""}
             </span>
-            {!compareMode && canGenerateQuote && (
-              <span className="ml-auto flex items-center gap-1 text-primary">
-                <FileText className="h-3 w-3" />
-                <span className="text-[10px]">Get quote</span>
+            {!compareMode && (canGenerateQuote || onBook) && (
+              <span className="ml-auto flex items-center gap-2">
+                {canGenerateQuote && (
+                  <span className="flex items-center gap-1 text-primary">
+                    <FileText className="h-3 w-3" />
+                    <span className="text-[10px]">Get quote</span>
+                  </span>
+                )}
+                {onBook && (
+                  // A text action at the row's own height, like "Get quote",
+                  // so the card is exactly as tall as its loading skeleton.
+                  <button
+                    type="button"
+                    disabled={bookPending}
+                    className="flex items-center gap-1 rounded text-[10px] font-semibold text-primary hover:underline disabled:opacity-60"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onBook();
+                    }}
+                  >
+                    {bookPending && <Loader2 className="h-3 w-3 animate-spin" />}
+                    Book this rate
+                  </button>
+                )}
               </span>
             )}
           </div>

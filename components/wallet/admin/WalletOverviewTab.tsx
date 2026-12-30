@@ -54,7 +54,7 @@ export function WalletSummaryPanel({ data }: { data: WalletSummaryDTO }) {
     <div className="space-y-6">
       <MoneyAttentionStrip data={data} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="stat-strip grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Money in wallets"
           value={formatMoney(data.heldInWallets, data.currency)}

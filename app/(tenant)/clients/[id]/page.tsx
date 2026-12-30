@@ -6,6 +6,7 @@ import { prisma } from "@/utils/db";
 import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ClientEditSheet from "@/components/clients/clientDetailPage/ClientEditSheet";
+import { clientEditFields } from "@/lib/clients/editFields";
 import ClientDetailStats from "@/components/clients/clientDetailPage/ClientDetailStats";
 import ClientQuoteHistory from "@/components/clients/clientDetailPage/ClientQuoteHistory";
 import ClientRecentShipments from "@/components/clients/clientDetailPage/ClientRecentShipments";
@@ -197,7 +198,7 @@ async function ClientActions({
 
   return (
     <div className="flex items-center gap-2">
-      <ClientEditSheet client={client} />
+      <ClientEditSheet client={clientEditFields(client)} />
       <Button size="sm" asChild>
         <Link href="/rates">
           <FileText className="mr-1.5 h-3.5 w-3.5" />
@@ -419,7 +420,7 @@ export default async function ClientDetailPage({ params }: Props) {
             <ClientHeader clientPromise={clientPromise} />
           </Suspense>
 
-          {/* Actions also need the client (ClientEditSheet takes the full object) */}
+          {/* Actions also need the client (the edit sheet gets only its own fields) */}
           <Suspense
             fallback={
               <div className="flex items-center gap-2">

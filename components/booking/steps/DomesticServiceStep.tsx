@@ -35,6 +35,8 @@ import { totalBoxCount, totalChargeableWeight } from "@/lib/booking/cargo";
 import type { RewardsEstimateContext } from "@/lib/rewards/estimate";
 import { RateOptionPicker, quoteToServiceOption } from "../RateOptionPicker";
 import { useIsArenaOrg } from "@/hooks/useIsArenaOrg";
+import { HelpHint } from "@/components/help/HelpHint";
+import { SeedRateNotice, seedRateMatch } from "../SeedRateNotice";
 
 // ---------------------------------------------------------------------------
 // DomesticServiceStep
@@ -181,7 +183,7 @@ function PaymentModePicker({
       </div>
 
       {codEnabled && (
-        <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300">
+        <p className="rounded-md border-l-2 border-amber-400 bg-amber-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-amber-800 dark:border-amber-600 dark:bg-amber-950/20 dark:text-amber-300 v2:border-l-0">
           Cash on delivery covers the {fmtInr(codAmount)} value of your goods,
           not the shipping. Shipping is still paid from your Arena wallet when
           you place this booking, and the amount collected at the door is
@@ -261,6 +263,16 @@ export default function DomesticServiceStep({
         setQuotes(sorted);
         setVendorErrors(result.vendorErrors ?? []);
         setHasFetched(true);
+
+        // Started from a rate card: select that courier if it kept the price
+        // the customer saw; a changed price waits for them on the notice.
+        // A payment-mode switch has just cleared the selection, but this
+        // closure still holds the old one, so it counts as nothing selected.
+        const nothingSelected = overrides?.codEnabled !== undefined || !selectedService;
+        const seeded = seedRateMatch(sorted, formData.seedRate);
+        if (seeded?.quote && seeded.samePrice && nothingSelected) {
+          setValue("selectedService", quoteToServiceOption(seeded.quote), { shouldValidate: true });
+        }
       } catch (err) {
         setFetchError(
           err instanceof Error
@@ -301,8 +313,9 @@ export default function DomesticServiceStep({
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
             Pick your courier
+            <HelpHint slug="prices-and-tax" label="What the price includes" />
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Live quotes for a door-to-door delivery. Surface and air sit on
@@ -351,9 +364,9 @@ export default function DomesticServiceStep({
       )}
 
       {!isPending && isArena && vendorErrors.length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
           <p className="mb-1 font-medium">Some couriers didn&apos;t respond:</p>
-          <ul className="space-y-0.5 text-amber-700">
+          <ul className="space-y-0.5 text-amber-700 dark:text-amber-400">
             {vendorErrors.map((e) => (
               <li key={e.vendorId}>
                 <span className="font-medium">{e.vendorId}</span>: {e.message}
@@ -361,6 +374,15 @@ export default function DomesticServiceStep({
             ))}
           </ul>
         </div>
+      )}
+
+      {!isPending && quotes.length > 0 && formData.seedRate && (
+        <SeedRateNotice
+          seedRate={formData.seedRate}
+          quotes={quotes}
+          selectedKey={selectedService?.productCode ?? null}
+          onUse={(q) => setValue("selectedService", quoteToServiceOption(q), { shouldValidate: true })}
+        />
       )}
 
       {!isPending && quotes.length > 0 && (

@@ -32,6 +32,7 @@ import {
 } from "@/lib/booking/cargo";
 import { BoxEditor } from "../BoxEditor";
 import { FileUploadField } from "../FileUploadField";
+import { HelpHint } from "@/components/help/HelpHint";
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD"];
 
@@ -110,7 +111,10 @@ export default function ShipmentDetailsStep({ data, onChange, error }: Props) {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">What are you shipping?</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              What are you shipping?
+              <HelpHint slug="chargeable-weight" label="How weight is charged" />
+            </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               List your boxes and what&apos;s inside. This sets the price, the
               customs category, and the documents you&apos;ll need.
@@ -144,6 +148,7 @@ export default function ShipmentDetailsStep({ data, onChange, error }: Props) {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Label>Customs category</Label>
+            <HelpHint slug="customs-categories" label="Which one do I pick?" />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button type="button" className="text-muted-foreground" aria-label="About the customs category">

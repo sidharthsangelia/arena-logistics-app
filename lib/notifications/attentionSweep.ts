@@ -211,7 +211,7 @@ async function sweepStuckShipments(now: Date): Promise<number> {
     // mean "entered this status" rather than "was last touched at all". Shipment
     // updatedAt would have been the easy answer and the wrong one: any edit to any
     // field would reset it and hide a shipment that has genuinely stalled.
-    const rows = await prisma.$queryRaw<StuckRow[]>`
+    const rows = await prisma.$queryRaw<StuckRow[]>(Prisma.sql`
       SELECT
         s.id,
         s."shipmentNumber",
@@ -224,7 +224,7 @@ async function sweepStuckShipments(now: Date): Promise<number> {
         ON e."shipmentId" = s.id AND e."toStatus" = s.status
       WHERE s.status::text IN (${Prisma.join(statuses)})
       GROUP BY s.id, s."shipmentNumber", s.status, o."companyName", o.name, s."bookedAt", s."createdAt"
-    `;
+    `);
 
     let notified = 0;
 

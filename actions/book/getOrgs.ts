@@ -1,13 +1,13 @@
-"use server";
+import "server-only";
 
 import { prisma } from "@/utils/db";
 import type { Org } from "@/generated/prisma";
 import { resolveOrgContext, type OrgContext } from "@/actions/book/resolveOrg";
 
-// NOTE: do NOT re-export the OrgContext *type* from this "use server" file.
-// Turbopack treats every export of a server-actions module as an action, and
-// a type has no runtime value — the re-export broke the production build.
-// Import OrgContext directly from "@/actions/book/resolveOrg" instead.
+// Deliberately NOT a "use server" file. Every export of one of those is an
+// endpoint a browser can call, and the assertOrgOwns* helpers below take the org
+// id as an argument: as actions they would hand any caller any org's record.
+// Nothing here is called from a client component.
 
 export async function getCurrentOrg(): Promise<Org> {
   const { org } = await resolveOrgContext();

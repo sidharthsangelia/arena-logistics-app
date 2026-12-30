@@ -71,6 +71,33 @@ export type RetryQuotePdfResult =
   | { success: false; message: string };
 
 // ---------------------------------------------------------------------------
+// Input checks shared by save and update
+//
+// Types vanish at runtime and this is a public endpoint. The one that matters
+// most is the client: an id from another org would put that org's client name,
+// email and address on this org's quote, and hand them back on the next read.
+// ---------------------------------------------------------------------------
+
+async function quoteInputProblem(orgId: string, input: SaveQuoteInput): Promise<string | null> {
+  const { quote, client, markupPercent } = input;
+  const amounts = [quote?.totalWithoutTax, quote?.totalWithTax];
+  if (amounts.some((n) => typeof n !== "number" || !Number.isFinite(n) || n < 0)) {
+    return "This quote has no valid price. Get the rates again.";
+  }
+  if (typeof markupPercent !== "number" || !Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 1000) {
+    return "Enter a markup between 0 and 1000 percent.";
+  }
+  if (client?.clientId) {
+    const owned = await prisma.client.findFirst({
+      where: { id: client.clientId, orgId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!owned) return "That client was not found in your list.";
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // saveQuoteAction
 // ---------------------------------------------------------------------------
 
@@ -92,7 +119,10 @@ export async function saveQuoteAction(
 
     const orgId = org.id;
 
-    const { quoteNumber, quote, request, client, markupPercent, pdfUrl, pdfKey } = input;
+    const problem = await quoteInputProblem(orgId, input);
+    if (problem) return { success: false, message: problem };
+
+    const { quoteNumber, quote, request, client, markupPercent } = input;
 
     const { subtotal, total, tax, quotedTotal, validUntil } = computeQuoteTotals(
       quote,
@@ -115,8 +145,7 @@ export async function saveQuoteAction(
         tatDays:          quote.tatDays > 0 ? quote.tatDays : null,
         chargesSnapshot:  quote.charges as object[],
         requestSnapshot:  request as object,
-        pdfUrl:           pdfUrl ?? null,
-        pdfKey:           pdfKey ?? null,
+        // The PDF is attached by the upload callback, never by the browser.
         validUntil,
         status:    "DRAFT",
         clientId:  client.clientId ?? null,
@@ -139,7 +168,7 @@ export async function saveQuoteAction(
 // existing row rather than creating a duplicate. The quote number is stable
 // for the lifetime of the sheet, so it is not touched here. The PDF is
 // re-uploaded separately (via the quotePdf uploader), which refreshes
-// pdfUrl/pdfKey through updateQuotePdfAction — so those are left untouched too.
+// pdfUrl/pdfKey through lib/quotes/attachPdf.server.ts — so those are left untouched too.
 
 export async function updateQuoteAction(
   quoteId: string,
@@ -154,6 +183,9 @@ export async function updateQuoteAction(
         message: "Only Business Associates can generate quotes.",
       };
     }
+
+    const problem = await quoteInputProblem(org.id, input);
+    if (problem) return { success: false, message: problem };
 
     const { quote, request, client, markupPercent } = input;
 
@@ -189,48 +221,6 @@ export async function updateQuoteAction(
   } catch (error) {
     console.error("updateQuoteAction", error);
     return { success: false, message: "Failed to update quote." };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// updateQuotePdfAction
-// ---------------------------------------------------------------------------
-// Paste this into your quotes.action.ts — replaces updateQuotePdfAction
-
-export interface UpdateQuotePdfInput {
-  quoteId: string;
-  pdfUrl:  string;
-  pdfKey:  string;
-  // orgId can be supplied directly (from UploadThing metadata) OR
-  // resolved from the session when called from a normal server action.
-  orgId?:  string;
-}
-
-export type UpdateQuotePdfResult =
-  | { success: true }
-  | { success: false; message: string };
-
-export async function updateQuotePdfAction(
-  input: UpdateQuotePdfInput,
-): Promise<UpdateQuotePdfResult> {
-  try {
-    // Use the supplied orgId if present (UploadThing callback context),
-    // otherwise resolve from the Clerk session (normal server action context).
-    const orgId = input.orgId ?? (await getDbOrgId());
-
-    await prisma.quote.update({
-      where: { id: input.quoteId, orgId },
-      data: {
-        pdfUrl: input.pdfUrl,
-        pdfKey: input.pdfKey,
-      },
-    });
-
-    revalidatePath("/quotes");
-    return { success: true };
-  } catch (error) {
-    console.error("updateQuotePdfAction", error);
-    return { success: false, message: "Failed to update PDF record." };
   }
 }
 

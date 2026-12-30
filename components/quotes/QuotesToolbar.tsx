@@ -9,7 +9,7 @@
 export default function QuotesToolbar() {
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Quotes</h1>
+      <h1 className="text-2xl font-semibold tracking-tight v2:text-title v2:font-semibold v2:tracking-[-0.015em]">Quotes</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         All generated freight quotations.
       </p>

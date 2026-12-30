@@ -8,6 +8,8 @@ import {
 } from "@/components/ui/sidebar";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { uiV2Class, uiV2Enabled } from "@/lib/ui/themeFlag";
+import { UiV2Marker } from "@/components/ui/ui-v2-marker";
 import { Suspense } from "react";
 import { getArenaAuth } from "@/utils/arena-auth";
 import { canSeeLedger } from "@/lib/ledger/access.server";
@@ -28,7 +30,7 @@ export default async function ArenaDashboardLayout({
   const { userId, orgId } = await auth();
 
   if (!userId) redirect("/sign-in");
-  if (orgId !== ARENA_ORG_ID) redirect("/dashboard");
+  if (orgId !== ARENA_ORG_ID) redirect("/");
 
   // Drives which nav items render. Money routes are admin-only, and the check is
   // repeated on the pages and actions themselves rather than trusted from here.
@@ -42,7 +44,9 @@ export default async function ArenaDashboardLayout({
   //   ARENA_ORG_ID: process.env.ARENA_ORG_ID,
   // });
   return (
-    <main>
+    // theme-v2 switches on the redesigned look (lib/ui/themeFlag.ts).
+    <main className={uiV2Class()}>
+      <UiV2Marker enabled={uiV2Enabled()} />
       <SidebarProvider>
        <AppSidebar
           variant="arena"
@@ -60,9 +64,9 @@ export default async function ArenaDashboardLayout({
             container (tables already have one) and the page stays put. */}
         <SidebarInset className="min-w-0">
           {/* Top header bar */}
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-white px-4">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
             <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 h-4" />
+            <Separator orientation="vertical" className="mr-2 h-4 data-vertical:self-center" />
             {/* min-w-0 lets a deep breadcrumb trail shrink rather than push the
                 bell off the right edge of the header. */}
             <div className="min-w-0 flex-1 overflow-hidden">
@@ -84,7 +88,7 @@ export default async function ArenaDashboardLayout({
           </header>
 
           {/* Page content */}
-          <div className="flex-1 overflow-auto bg-slate-50">{children}</div>
+          <div className="flex-1 overflow-auto bg-canvas">{children}</div>
         </SidebarInset>
       </SidebarProvider>
     </main>

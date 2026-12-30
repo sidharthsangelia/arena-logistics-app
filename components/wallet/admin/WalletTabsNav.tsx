@@ -4,7 +4,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition, type ElementType } from "react";
 import { BarChart3, Building2, HandCoins, ReceiptText } from "lucide-react";
 
+import { TabIndicator } from "@/components/ui/tab-indicator";
 import {
+  WALLET_TAB,
+  WALLET_TAB_ACTIVE,
+  WALLET_TABS_BAR,
   WALLET_TAB_KEYS,
   WALLET_TAB_META,
   type WalletTabKey,
@@ -67,7 +71,7 @@ export function WalletTabsNav({
       role="tablist"
       aria-label="Wallet views"
       className={cn(
-        "flex w-full gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1",
+        WALLET_TABS_BAR,
         isPending && "opacity-70",
       )}
     >
@@ -83,26 +87,29 @@ export function WalletTabsNav({
             type="button"
             role="tab"
             aria-selected={isActive}
+            data-active={isActive}
             title={meta.hint}
             onClick={() => goTo(key)}
             className={cn(
-              "flex flex-1 shrink-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
+              WALLET_TAB,
+              "transition-colors",
               "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               isActive
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+                ? WALLET_TAB_ACTIVE
+                : "text-muted-foreground hover:bg-background/60 hover:text-foreground v2:hover:bg-transparent",
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" />
+            <Icon className="h-4 w-4 shrink-0 v2:hidden" />
             {meta.label}
             {badge != null && (
-              <span className="rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800 tabular-nums">
+              <span className="rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800 tabular-nums dark:bg-amber-900/40 dark:text-amber-300">
                 {badge}
               </span>
             )}
           </button>
         );
       })}
+      <TabIndicator />
     </div>
   );
 }

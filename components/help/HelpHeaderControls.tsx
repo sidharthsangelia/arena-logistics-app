@@ -274,7 +274,7 @@ function PageHelpSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
+      <SheetContent side="right" className="w-full gap-0 data-[side=right]:sm:max-w-xl">
         <SheetHeader className="border-b">
           {help.isPending ? (
             <>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { uploadedFileUrl } from "@/lib/security/uploadUrl";
 import {
   KYC_DOC_CONFIGS,
   requiredKycKeys,
@@ -19,7 +20,7 @@ import { isIndianMobile } from "@/lib/booking/phone";
 // ---------------------------------------------------------------------------
 
 const fileMetaSchema = z.object({
-  fileUrl: z.string().url(),
+  fileUrl: uploadedFileUrl,
   fileKey: z.string(),
   fileName: z.string(),
   fileSize: z.number(),
@@ -467,7 +468,7 @@ const serviceChargeShape = z.object({
   sgst: z.number().optional(),
 });
 
-const serviceOptionShape = z.object({
+export const serviceOptionShape = z.object({
   vendorId: z.string(),
   vendorName: z.string(),
   productCode: z.string(),

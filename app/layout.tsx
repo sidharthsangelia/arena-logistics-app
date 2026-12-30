@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/providers/query-provider";
+import { ThemeProvider } from "@/providers/theme-provider";
  
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
@@ -38,8 +39,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // suppressHydrationWarning: next-themes sets the `dark` class on <html>
+    // before React hydrates, so the server's className and the browser's differ.
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn(
         "h-full",
         "antialiased",
@@ -50,15 +54,28 @@ export default function RootLayout({
       )}
     >
    <body className="min-h-full flex flex-col">
-        <ClerkProvider>
-          <QueryProvider>
-            <TooltipProvider>
-              <Toaster richColors position="top-center" closeButton />
-              
-              {children}
-            </TooltipProvider>
-          </QueryProvider>
-        </ClerkProvider>
+        {/* Dark mode is built but switched off for now: forcedTheme keeps every
+            page light, whatever a browser has stored. To switch it on, drop
+            forcedTheme and put <ThemeMenu /> back in the sidebar account menu
+            (components/dashboard/AppSideBar.tsx). Dark only ever shows under
+            the new look (app/globals.css). */}
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          forcedTheme="light"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <ClerkProvider>
+            <QueryProvider>
+              <TooltipProvider>
+                <Toaster richColors position="top-center" closeButton />
+
+                {children}
+              </TooltipProvider>
+            </QueryProvider>
+          </ClerkProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

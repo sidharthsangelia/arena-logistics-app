@@ -19,6 +19,7 @@
 
 import { useRef, useState } from "react";
 import { Check, Gift, Info, Minus, Plus } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,7 +99,7 @@ export function PointsRedeemPanel({
         <div
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-300",
-            on ? "bg-emerald-600 text-white" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40",
+            on ? "bg-emerald-600 text-white" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400",
           )}
         >
           {on ? <Check className="h-4 w-4" /> : <Gift className="h-4 w-4" />}
@@ -124,6 +125,7 @@ export function PointsRedeemPanel({
             setDraft(null);
             onChange(checked ? max : 0);
             if (checked) celebrate("spark", rowRef.current);
+            toast(checked ? `Using ${inr(max)} in points on this booking` : "Points kept for later", { id: "points" });
           }}
         />
       </label>

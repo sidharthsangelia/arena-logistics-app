@@ -124,11 +124,11 @@ export default async function ArenaDomesticBookingsPage({
   const params = parseSearchParams(sp);
 
   return (
-    <div className="mx-auto max-w-screen-2xl px-6 py-8 space-y-6">
+    <div className="mx-auto max-w-screen-2xl px-6 py-8 space-y-6 v2:max-w-none v2:lg:px-8">
       {/* ── Header ── */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground v2:text-title v2:font-semibold v2:tracking-[-0.015em]">
             Domestic bookings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -169,7 +169,7 @@ async function StatsSection() {
     (statusCounts.DOCUMENTS_PENDING ?? 0) + (statusCounts.ON_HOLD ?? 0);
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="stat-strip grid grid-cols-2 gap-3 sm:grid-cols-4">
       <StatCard
         label="Awaiting AWB"
         value={opsCounts.awaitingAwb}

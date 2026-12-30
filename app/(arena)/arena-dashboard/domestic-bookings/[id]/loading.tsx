@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export default function DomesticBookingDetailLoading() {
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-6 py-8">
+    <div className="mx-auto max-w-7xl space-y-8 px-6 py-8 v2:lg:px-8">
       <Link
         href="/arena-dashboard/domestic-bookings"
         className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -33,7 +33,7 @@ export default function DomesticBookingDetailLoading() {
           The accent colour is the status, which is not known yet, so the bar is
           neutral here and takes its colour when the shipment lands. Its width is
           what matters for layout and that never changes. */}
-      <header className="border-l-4 border-border pl-5">
+      <header className="border-l-4 border-border pl-5 v2:border-l-0 v2:pl-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {/* h-9 matches the text-3xl shipment number at sm and up. */}
           <Skeleton className="h-9 w-64" />
@@ -68,7 +68,7 @@ export default function DomesticBookingDetailLoading() {
             <section key={title} className="space-y-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2.5">
-                  <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground">
                     <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
                     {title}
                   </h2>

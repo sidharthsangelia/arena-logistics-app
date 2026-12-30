@@ -39,7 +39,7 @@ export function DataTableSkeleton({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-md border">
+      <div className="overflow-hidden rounded-md border v2:rounded-xl v2:border-0 v2:bg-card v2:shadow-raised v2:ring-1 v2:ring-border">
         <Table>
           <TableHeader className="bg-muted/40">
             <TableRow className="hover:bg-transparent">

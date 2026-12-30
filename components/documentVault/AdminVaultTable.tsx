@@ -76,7 +76,7 @@ export default function AdminVaultTable({
               {row.original.label}
             </Link>
             {row.original.description && (
-              <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+              <span className="mt-0.5 block truncate text-[11px] v2:text-xs text-muted-foreground">
                 {row.original.description}
               </span>
             )}
@@ -89,7 +89,7 @@ export default function AdminVaultTable({
           <DataTableColumnHeader column={column} title="Type" />
         ),
         cell: ({ row }) => (
-          <Badge variant="secondary" className="text-[11px] font-normal">
+          <Badge variant="secondary" className="text-[11px] v2:text-xs font-normal">
             {KYC_DOC_TYPE_LABELS[row.original.docType]}
           </Badge>
         ),
@@ -122,7 +122,7 @@ export default function AdminVaultTable({
               {row.original.client.companyName}
             </span>
             {row.original.client.contactName && (
-              <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+              <span className="mt-0.5 block truncate text-[11px] v2:text-xs text-muted-foreground">
                 {row.original.client.contactName}
               </span>
             )}

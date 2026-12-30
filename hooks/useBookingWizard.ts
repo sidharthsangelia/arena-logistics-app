@@ -252,6 +252,15 @@ export function useBookingWizard(
     setCurrentStep((prev) => Math.max(prev - 1, 0));
   };
 
+  /**
+   * Jump back to an earlier step (the new look's step rail). Never forward:
+   * each step validates on Continue, so a later one can only be reached
+   * through it. Same effect as pressing Back that many times.
+   */
+  const goToStep = (index: number) => {
+    setCurrentStep((prev) => (index >= 0 && index < prev ? index : prev));
+  };
+
   const updateFormData = (newData: Partial<BookingFormData>) => {
     setFormData((prev) => ({ ...prev, ...newData }));
   };
@@ -277,6 +286,7 @@ export function useBookingWizard(
     isSubmitted,
     goToNextStep,
     goToPreviousStep,
+    goToStep,
     updateFormData,
     submitBooking,
     resetBooking,

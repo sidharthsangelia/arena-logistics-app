@@ -17,7 +17,7 @@ export default async function RewardsOverviewPage() {
   const tiersOn = rewardsTiersSwitchOn();
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-6 py-8 v2:max-w-none v2:lg:px-8">
       <OverviewHeader />
       <Suspense fallback={<LiabilityReportView report={null} tiersOn={tiersOn} tierCount={tierCount} />}>
         <Report tiersOn={tiersOn} tierCount={tierCount} />

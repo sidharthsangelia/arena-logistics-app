@@ -34,6 +34,7 @@ import {
 } from "@/lib/booking/domesticDocs";
 import { BoxEditor } from "../BoxEditor";
 import { FileUploadField } from "../FileUploadField";
+import { HelpHint } from "@/components/help/HelpHint";
 
 // ---------------------------------------------------------------------------
 // DomesticShipmentDetailStep
@@ -223,7 +224,10 @@ export default function DomesticShipmentDetailStep({
     <TooltipProvider delayDuration={150}>
       <div className="space-y-7">
         <div>
-          <h2 className="text-lg font-semibold">What are you shipping?</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            What are you shipping?
+            <HelpHint slug="chargeable-weight" label="How weight is charged" />
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             List your boxes and what is inside. This sets the price and the
             paperwork the parcel travels on. All values are in rupees.
@@ -244,7 +248,10 @@ export default function DomesticShipmentDetailStep({
         {/* ── Documents ── */}
         <div className="space-y-3 border-t pt-6">
           <div>
-            <h3 className="text-sm font-semibold">Documents</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              Documents
+              <HelpHint slug="book-domestic" title="About the documents for a domestic shipment" />
+            </h3>
             <p className="mt-0.5 text-sm text-muted-foreground">
               What this consignment needs under the GST rules. We work it out
               from who is sending, who is receiving, and what the goods are

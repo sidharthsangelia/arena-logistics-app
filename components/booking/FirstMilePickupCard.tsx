@@ -1,3 +1,4 @@
+import { CopyIcon } from "@/components/booking/CopyButton";
 import {
   Home,
   Warehouse,
@@ -127,7 +128,7 @@ export function FirstMilePickupCard(props: FirstMilePickupCardProps) {
         className={cn(
           "flex min-w-0 items-baseline gap-2",
           plain
-            ? "text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+            ? "text-xs font-semibold uppercase tracking-widest text-muted-foreground v2:text-heading v2:normal-case v2:tracking-normal v2:text-foreground"
             : "text-sm font-semibold text-foreground",
         )}
       >
@@ -237,7 +238,8 @@ export function FirstMilePickupCard(props: FirstMilePickupCardProps) {
           label="Tracking"
           value={
             trackingNumber ? (
-              trackingUrl ? (
+              <span className="inline-flex items-center gap-0.5">
+              {trackingUrl ? (
                 <a
                   href={trackingUrl}
                   target="_blank"
@@ -249,7 +251,9 @@ export function FirstMilePickupCard(props: FirstMilePickupCardProps) {
                 </a>
               ) : (
                 <span className="font-mono">{trackingNumber}</span>
-              )
+              )}
+              <CopyIcon value={trackingNumber} label="Pickup tracking number" />
+              </span>
             ) : (
               <span className="font-normal text-muted-foreground">Awaiting</span>
             )
@@ -287,7 +291,7 @@ export function FirstMilePickupCard(props: FirstMilePickupCardProps) {
     return plain ? (
       <section>{details}</section>
     ) : (
-      <Card className={cn("gap-0 overflow-hidden border-l-4 py-0", cfg.accentClassName)}>
+      <Card className={cn("gap-0 overflow-hidden border-l-4 py-0 v2:border-l-0", cfg.accentClassName)}>
         {details}
       </Card>
     );
@@ -299,7 +303,7 @@ export function FirstMilePickupCard(props: FirstMilePickupCardProps) {
       {body}
     </section>
   ) : (
-    <Card className={cn("gap-0 overflow-hidden border-l-4 py-0", cfg.accentClassName)}>
+    <Card className={cn("gap-0 overflow-hidden border-l-4 py-0 v2:border-l-0", cfg.accentClassName)}>
       {header}
       {body}
     </Card>

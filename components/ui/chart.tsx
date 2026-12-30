@@ -18,7 +18,7 @@
  *
  *   const config = {
  *     in:  { label: "Money in",  color: "var(--color-emerald-500)" },
- *     out: { label: "Money out", color: "var(--color-slate-400)" },
+ *     out: { label: "Money out", color: "var(--color-subtle-foreground)" },
  *   } satisfies ChartConfig;
  *
  *   <ChartContainer config={config} className="h-64">

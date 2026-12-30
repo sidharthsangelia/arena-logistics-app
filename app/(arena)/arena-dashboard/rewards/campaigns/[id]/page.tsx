@@ -17,7 +17,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   if (!detail) notFound();
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
+    <div className="mx-auto max-w-5xl px-6 py-8 v2:lg:px-8">
       <CampaignDetailView d={detail} />
     </div>
   );

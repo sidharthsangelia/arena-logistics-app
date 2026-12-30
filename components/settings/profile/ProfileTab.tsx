@@ -218,16 +218,18 @@ function ProfileStatusPanel({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-xl border p-4",
-        complete ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50",
+        "flex items-start gap-3 rounded-xl border p-4 v2:border-0 v2:ring-1",
+        complete
+          ? "border-emerald-200 bg-emerald-50/50 v2:bg-tone-success/6 v2:ring-tone-success/25 dark:border-emerald-900"
+          : "border-amber-200 bg-amber-50/50 v2:bg-tone-warning/8 v2:ring-tone-warning/30 dark:border-amber-900",
       )}
     >
       <div
         className={cn(
           "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
           complete
-            ? "bg-emerald-100 text-emerald-700"
-            : "bg-amber-100 text-amber-700",
+            ? "bg-emerald-100 text-emerald-700 v2:bg-tone-success/12 v2:text-tone-success-foreground"
+            : "bg-amber-100 text-amber-700 v2:bg-tone-warning/15 v2:text-tone-warning-foreground",
         )}
       >
         {complete ? (

@@ -132,7 +132,7 @@ export function WalletPaymentSummary({
         <div className="flex items-center justify-between border-t pt-2 font-semibold">
           <span>{sufficient ? "Balance after payment" : "You still need"}</span>
           {loading ? <Skeleton className="h-4 w-20" /> : (
-            <span className={sufficient ? "text-green-700" : "text-amber-700"}>
+            <span className={sufficient ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>
               {sufficient
                 ? fmt((balance ?? 0) - requiredAmountRupees, currency)
                 : fmt(shortfall, currency)}
@@ -144,14 +144,14 @@ export function WalletPaymentSummary({
       <div className="border-t px-4 py-3">
         {loading && <Skeleton className="h-5 w-56" />}
         {!loading && sufficient && (
-          <div className="flex items-center gap-2 text-sm text-green-700">
+          <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             Enough balance to pay and book.
           </div>
         )}
         {!loading && !sufficient && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm text-amber-700">
+            <div className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               Top up {fmt(shortfall, currency)} more to book this shipment.
             </div>

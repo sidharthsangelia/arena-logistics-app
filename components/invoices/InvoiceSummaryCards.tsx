@@ -33,6 +33,8 @@ interface Tile {
   sub: string | ((s: InvoiceSummary) => string);
   subWidth: string;
   emphasise?: (s: InvoiceSummary) => boolean;
+  /** New look: the figure's tone when it needs attention. */
+  toneV2?: (s: InvoiceSummary) => string | null;
 }
 
 const TILES: Tile[] = [
@@ -45,6 +47,7 @@ const TILES: Tile[] = [
     sub: (s) =>
       `${s.outstandingCount} unpaid ${s.outstandingCount === 1 ? "invoice" : "invoices"}`,
     subWidth: "w-28",
+    toneV2: (s) => (s.outstandingCount > 0 ? "text-tone-warning-foreground" : null),
   },
   {
     label: "Overdue",
@@ -55,6 +58,7 @@ const TILES: Tile[] = [
     sub: (s) => (s.overdueCount ? "Past their due date" : "Nothing past due"),
     subWidth: "w-32",
     emphasise: (s) => s.overdueCount > 0,
+    toneV2: (s) => (s.overdueCount > 0 ? "text-tone-danger-foreground" : null),
   },
   {
     label: "Paid",
@@ -87,7 +91,37 @@ export function InvoiceSummaryCards({
   if (!summary && !isLoading) return null;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <>
+    {/* New look: one strip, four figures, no icons. Same skeleton sizes. */}
+    <dl className="hidden grid-cols-2 overflow-hidden rounded-xl bg-card shadow-raised ring-1 ring-border v2:grid lg:grid-cols-4 lg:divide-x lg:divide-border">
+      {TILES.map((t) => {
+        const staticSub = typeof t.sub === "string" ? t.sub : null;
+        return (
+          <div key={t.label} className="px-5 py-4">
+            <dt className="text-meta text-muted-foreground">{t.label}</dt>
+            <dd className="mt-1 h-7.5">
+              {summary ? (
+                <span className={cn("text-title tabular-nums text-foreground", t.toneV2?.(summary))}>
+                  {t.value(summary)}
+                </span>
+              ) : (
+                <Skeleton className={cn("h-7 mt-0.5", t.valueWidth)} />
+              )}
+            </dd>
+            <dd className="mt-0.5 h-4">
+              {summary || staticSub ? (
+                <span className="text-meta text-muted-foreground">
+                  {staticSub ?? (t.sub as (s: InvoiceSummary) => string)(summary!)}
+                </span>
+              ) : (
+                <Skeleton className={cn("h-3.5", t.subWidth)} />
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 v2:hidden">
       {TILES.map((t) => {
         const Icon = t.icon;
         const staticSub = typeof t.sub === "string" ? t.sub : null;
@@ -130,6 +164,7 @@ export function InvoiceSummaryCards({
         );
       })}
     </div>
+    </>
   );
 }
 
