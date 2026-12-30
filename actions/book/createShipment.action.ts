@@ -136,6 +136,7 @@ import {
 } from "@/lib/rewards/couponLedger";
 import { destinationIso, type CouponBookingFacts } from "@/lib/rewards/coupons";
 import { taxTreatmentFor } from "@/lib/invoices/tax/config";
+import { estimateVendorCostExGst } from "@/lib/ledger/money";
 
 // ---------------------------------------------------------------------------
 // Public return type — fully JSON-serialisable
@@ -249,6 +250,26 @@ async function resolveOrg(): Promise<{
 // that failure mode impossible and — if the data is ever genuinely bad —
 // turns it into a clean fieldError instead of a crash.
 // ---------------------------------------------------------------------------
+
+/**
+ * The vendor's price for each leg, ex GST, for the admin ledger. Null when the
+ * maths cannot say (no markup on record), so the ledger shows "no cost"
+ * rather than a fake 100% margin.
+ */
+function ledgerEstimates(
+  servicePrice: number,
+  firstMileCharge: number,
+  markupPercent: number,
+  gstRatePercent: number,
+): { estimatedVendorCost: Decimal | null; estimatedFirstMileCost: Decimal | null } {
+  const main = estimateVendorCostExGst(servicePrice, markupPercent, gstRatePercent);
+  const fm =
+    firstMileCharge > 0 ? estimateVendorCostExGst(firstMileCharge, markupPercent, gstRatePercent) : null;
+  return {
+    estimatedVendorCost: main == null ? null : new Decimal(main.toFixed(2)),
+    estimatedFirstMileCost: fm == null ? null : new Decimal(fm.toFixed(2)),
+  };
+}
 
 function toFiniteNumber(value: unknown, label: string): number {
   const n = typeof value === "number" ? value : Number(value);
@@ -978,6 +999,11 @@ export async function createShipmentAction(
 
             markupPercentApplied: markupPercent,
             quotedTotal: new Decimal(servicePrice.toFixed(2)),
+
+            // What the vendor charges us for this, ex GST, frozen now for the
+            // admin ledger's margin until the vendor's bill is matched
+            // (lib/ledger/money.ts). Admin only; never shown to the customer.
+            ...ledgerEstimates(servicePrice, pickupIncluded ? firstMileCharge : 0, Number(markupPercent), gstRatePercent),
             currency: service.currency,
 
             // Immutable snapshot — price + service locked at booking time

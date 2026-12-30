@@ -1267,6 +1267,20 @@ model Shipment {
   netPayable         Decimal?            @db.Decimal(14, 2)
   rewardTransactions RewardTransaction[]
 
+  // ── admin ledger (docs/adminLedger.md section 5) ──
+  // What the vendor was going to charge us, before our markup and before GST,
+  // frozen at booking. The ledger shows margin on this "estimated" cost until
+  // the vendor's bill is matched. Stored rather than worked back from
+  // quotedTotal / (1 + markup) because that formula is only true while markup
+  // is a flat multiply (lib/pricing/markup.ts Mode A). Admin only: never sent
+  // to a tenant screen, never printed. Null on rows booked before this existed
+  // until scripts/ledger-backfill-estimates.ts has run; the ledger falls back
+  // to the formula for those.
+  estimatedVendorCost    Decimal? @db.Decimal(14, 2)
+  estimatedFirstMileCost Decimal? @db.Decimal(14, 2)
+  // Lines on vendor bills matched to this shipment (either leg).
+  vendorBillLines        VendorBillLine[]
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   bookedAt  DateTime? // set when payment succeeds / status -> BOOKED
@@ -1284,6 +1298,10 @@ model Shipment {
   @@index([mode, status])
   @@index([orgId, mode, status])
   @@index([domesticAwbNumber])
+  // Vendor bill matching (lib/ledger/vendorBills) looks shipments up by every
+  // waybill the vendors print.
+  @@index([intlAwbNumber])
+  @@index([firstMileTrackingNumber])
   // "Which domestic bookings have no AWB yet, or failed to get one?" — the
   // question the ops domestic queue exists to answer.
   @@index([mode, domesticCourierStatus])
@@ -3819,4 +3837,535 @@ model RewardCampaign {
   rewardTransactions RewardTransaction[]
 
   @@index([isActive, startsAt, endsAt])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ADMIN LEDGER, PHASE 2: VENDORS (docs/adminLedger.md sections 4, 6, 7)
+//
+// Customer money is read from the tables above and never copied. These tables
+// hold what did not exist before: who the vendors are, the bills they send,
+// what we paid them, and the money sitting in their prepaid wallets.
+// Every change by a person is written to LedgerAuditLog.
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum VendorPaymentMode {
+  PREPAID // we top up a wallet with the vendor and bookings draw it down
+  CREDIT // the vendor bills us and we pay within the terms
+}
+
+enum VendorBillReader {
+  AI // the PDF is read by the AI reader (lib/ledger/vendorBills/aiReader.ts)
+  SHEET // an Excel or CSV statement, read with the vendor's saved column mapping
+  MANUAL // lines pasted or typed in
+}
+
+model Vendor {
+  id String @id @default(cuid())
+
+  /// The app's own vendor id, as on Shipment.selectedVendorId and
+  /// firstMileVendorId ("aramex", "shipmozo"). Ties bills and margins together.
+  key String @unique
+
+  legalName String
+  tradeName String?
+  gstin     String?
+  pan       String?
+  stateCode String?
+
+  paymentMode      VendorPaymentMode @default(CREDIT)
+  paymentTermsDays Int               @default(30)
+  /// TDS withheld on payments, percent. 0 until the CA confirms (plan question 1).
+  tdsPercent       Decimal           @default(0) @db.Decimal(5, 2)
+
+  reader       VendorBillReader @default(AI)
+  /// For SHEET bills: which column holds the AWB, taxable, GST and total.
+  /// { awb, taxable, gst: string[], total } as header names. Saved after the
+  /// first upload so the next one needs no mapping.
+  sheetMapping Json?
+
+  /// Prepaid only: below this the weekly email lists the wallet as low.
+  lowBalanceThreshold Decimal? @db.Decimal(14, 2)
+  /// Prepaid only: the wallet is worked out from this date onwards, opening
+  /// with the OPENING entry in VendorWalletTxn.
+  walletSince         DateTime?
+
+  active Boolean @default(true)
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bills         VendorBill[]
+  payments      VendorPayment[]
+  walletTxns    VendorWalletTxn[]
+  balanceChecks VendorBalanceCheck[]
+}
+
+enum VendorBillType {
+  INVOICE
+  CREDIT_NOTE
+  DEBIT_NOTE
+}
+
+enum VendorBillStatus {
+  READING // file stored, lines not read yet (AI reader runs in the background)
+  NEEDS_REVIEW // a check failed, the reader failed, or the boss has not looked yet
+  POSTED // counts as cost and, on credit, as owed to the vendor
+  VOID // withdrawn; kept for the record, counts nowhere
+}
+
+enum VendorBillPaidFrom {
+  UNPAID // credit vendor, to be paid (VendorPayment)
+  VENDOR_WALLET // prepaid vendor, already drawn from the wallet
+  BANK // paid straight from the bank when it was raised
+}
+
+model VendorBill {
+  id String @id @default(cuid())
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  type       VendorBillType
+  billNumber String
+  billDate   DateTime
+  periodFrom DateTime?
+  periodTo   DateTime?
+  dueDate    DateTime?
+
+  // As typed by the boss from the bill's header. The typed total is the
+  // checksum the read lines must add up to.
+  taxableTotal Decimal @db.Decimal(14, 2)
+  gstTotal     Decimal @db.Decimal(14, 2)
+  billTotal    Decimal @db.Decimal(14, 2)
+  tdsAmount    Decimal @default(0) @db.Decimal(14, 2)
+
+  paidFrom VendorBillPaidFrom @default(UNPAID)
+  status   VendorBillStatus   @default(NEEDS_REVIEW)
+
+  reader     VendorBillReader
+  readError  String?
+  /// The checks run on the lines: { name, ok, detail }[]. Recomputed on every
+  /// change to the lines.
+  checks     Json?
+  /// The reader's raw answer, for when a line looks wrong.
+  readerRaw  Json?
+
+  // ── the bill's file ──
+  fileUrl  String?
+  fileKey  String?
+  fileName String?
+  fileSize Int?
+  mimeType String?
+
+  notes String?
+
+  createdById   String?
+  createdByName String?
+  postedAt      DateTime?
+  postedByName  String?
+  voidedAt      DateTime?
+  voidReason    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lines VendorBillLine[]
+
+  // Catches the same bill uploaded twice.
+  @@unique([vendorId, billNumber, type])
+  @@index([status])
+  @@index([vendorId, billDate])
+  @@index([dueDate])
+}
+
+enum VendorBillLeg {
+  MAIN // the shipment's own service (or a domestic door to door move)
+  FIRST_MILE // door pickup to the hub
+  OFF_PLATFORM // a shipment billed through a manual invoice (bulk import)
+  NONE // not matched to anything
+}
+
+enum VendorBillLineStatus {
+  MATCHED // found, credit or debit note: no variance test
+  AUTO_ACCEPTED // found, within the variance limit
+  DISPUTE // found, over the variance limit: waits in the Inbox
+  UNMATCHED // no shipment with this AWB: waits in the Inbox
+  DUPLICATE // the same AWB is already on another bill from this vendor
+  RESOLVED // a person decided; resolution says what
+  IGNORED // a person said it is not ours to count, with a reason
+}
+
+enum VendorBillLineResolution {
+  ACCEPT_BILLED // the vendor is right, the billed amount stands
+  DISPUTED_WITH_VENDOR // raised with the vendor; billed amount stands until a credit note
+  MATCHED_BY_HAND // a person picked the shipment
+}
+
+model VendorBillLine {
+  id String @id @default(cuid())
+
+  billId String
+  bill   VendorBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  /// The line number on the bill or the sheet row, so "line 14" means what the
+  /// boss sees on paper.
+  lineNo Int
+  /// The waybill as printed, trimmed.
+  awb    String
+
+  shipmentId       String?
+  shipment         Shipment?     @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  /// For OFF_PLATFORM: the InvoiceImportShipment this AWB was billed through.
+  importShipmentId String?
+  leg              VendorBillLeg @default(NONE)
+
+  // Signed as the bill states them: credit note lines are stored positive and
+  // the bill type turns them into a reduction.
+  taxable Decimal @db.Decimal(14, 2)
+  gst     Decimal @default(0) @db.Decimal(14, 2)
+  total   Decimal @db.Decimal(14, 2)
+
+  /// Our estimate for this leg at match time, ex GST.
+  expectedCost Decimal? @db.Decimal(14, 2)
+  /// taxable minus expectedCost. Positive = billed more than expected.
+  variance     Decimal? @db.Decimal(14, 2)
+
+  status     VendorBillLineStatus
+  resolution VendorBillLineResolution?
+  note       String?
+  resolvedAt     DateTime?
+  resolvedByName String?
+
+  /// The line as the reader returned it.
+  raw Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([billId, lineNo])
+  @@index([awb])
+  @@index([shipmentId])
+  @@index([status])
+}
+
+enum VendorPaymentMethod {
+  BANK_TRANSFER
+  UPI
+  CHEQUE
+  CASH
+  CARD
+  OTHER
+}
+
+/// Money we paid a CREDIT vendor. Not tied to bills by hand: the ledger settles
+/// the oldest unpaid bills first (lib/ledger/vendors.server.ts), so a payment
+/// is one line to type and a bill's paid state can never disagree with it.
+model VendorPayment {
+  id String @id @default(cuid())
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  /// What left our bank.
+  amount      Decimal             @db.Decimal(14, 2)
+  /// TDS withheld and paid to the government instead of the vendor.
+  tdsWithheld Decimal             @default(0) @db.Decimal(14, 2)
+  paidAt      DateTime
+  method      VendorPaymentMethod
+  reference   String?
+  note        String?
+
+  createdById   String?
+  createdByName String?
+
+  reversedAt     DateTime?
+  reversedByName String?
+  reversalReason String?
+
+  createdAt DateTime @default(now())
+
+  @@index([vendorId, paidAt])
+}
+
+enum VendorWalletTxnType {
+  OPENING // the balance on walletSince, typed from the vendor portal
+  RECHARGE // we topped the wallet up
+  REFUND // the vendor put money back (cancellation, credit)
+  ADJUSTMENT // a correction; signed by `amount`
+}
+
+/// Money into (or corrections to) a PREPAID vendor's wallet. What bookings take
+/// out is not stored: it is worked out from the shipments on that vendor, at
+/// billed cost where a bill is matched and estimated cost until then, so it
+/// can never drift from the bookings themselves.
+model VendorWalletTxn {
+  id String @id @default(cuid())
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  type VendorWalletTxnType
+  /// Positive for OPENING, RECHARGE and REFUND. ADJUSTMENT may be negative.
+  amount Decimal  @db.Decimal(14, 2)
+  date   DateTime
+  method VendorPaymentMethod?
+  reference String?
+  note   String?
+
+  createdById   String?
+  createdByName String?
+
+  reversedAt     DateTime?
+  reversedByName String?
+  reversalReason String?
+
+  createdAt DateTime @default(now())
+
+  @@index([vendorId, date])
+}
+
+/// The balance the vendor's own portal showed, typed by the boss (weekly is
+/// enough), set against what the ledger worked out at that moment.
+model VendorBalanceCheck {
+  id String @id @default(cuid())
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  portalBalance Decimal  @db.Decimal(14, 2)
+  appBalance    Decimal  @db.Decimal(14, 2)
+  checkedAt     DateTime @default(now())
+  /// Cleared from the Inbox: the gap is explained or accepted.
+  acknowledgedAt   DateTime?
+  acknowledgedNote String?
+
+  createdByName String?
+
+  @@index([vendorId, checkedAt])
+}
+
+/// Every create, edit, match and decision a person makes in the ledger, with
+/// the values before and after. Never edited, never deleted.
+model LedgerAuditLog {
+  id       String @id @default(cuid())
+  entity   String // "VendorBill", "VendorBillLine", "VendorPayment", ...
+  entityId String
+  action   String // "create", "update", "post", "void", "resolve", ...
+  before   Json?
+  after    Json?
+
+  userId   String?
+  userName String?
+
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ADMIN LEDGER, PHASE 3: BANK AND CASH (docs/adminLedger.md section 8)
+//
+// Bank statement lines are the only money facts here that the app did not
+// already hold. Each is matched to the record it settles (a Razorpay
+// settlement, a customer payment, a vendor payment, a COD remittance...) or
+// given a kind by hand. Razorpay's own settlement report is pulled daily, so
+// fees and money on the way need no typing.
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum BankAccountKind {
+  BANK // statements are uploaded
+  CASH // cash in hand: worked out from cash collections and deposits
+}
+
+model BankAccount {
+  id   String          @id @default(cuid())
+  kind BankAccountKind @default(BANK)
+
+  name     String // "HDFC current", what the boss calls it
+  bankName String?
+  last4    String?
+
+  /// The balance on openingDate, typed once from a statement. Everything after
+  /// is worked out from statement lines.
+  openingBalance Decimal  @default(0) @db.Decimal(14, 2)
+  openingDate    DateTime
+
+  /// Which statement column holds what, saved on the first upload:
+  /// { date, description, reference, debit, credit, amount, drCr, balance,
+  ///   dateFormat }. Header names, not positions.
+  columnMapping Json?
+
+  active Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  imports BankStatementImport[]
+  lines   BankLine[]
+  rules   BankMatchRule[]
+}
+
+model BankStatementImport {
+  id String @id @default(cuid())
+
+  bankAccountId String
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+
+  fileName String
+  fileHash String
+  fileUrl  String?
+  fileKey  String?
+
+  fromDate DateTime?
+  toDate   DateTime?
+  /// Rows read, rows new (not already in from an overlapping statement), and
+  /// rows matched on arrival.
+  rowsRead    Int @default(0)
+  rowsNew     Int @default(0)
+  rowsMatched Int @default(0)
+
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  lines BankLine[]
+
+  @@unique([bankAccountId, fileHash])
+}
+
+enum BankLineStatus {
+  UNMATCHED // waits in the Inbox
+  AUTO_MATCHED // matched on arrival by amount, date and reference, or by a rule
+  MATCHED // matched or given a kind by a person
+  IGNORED // not ledger money (a transfer between our own accounts is TRANSFER instead)
+}
+
+enum BankLineKind {
+  RAZORPAY_SETTLEMENT // matchId = RazorpaySettlement.id
+  CUSTOMER_WALLET_PAYMENT // matchId = WalletTransaction.id (a manual customer payment)
+  PAYMENT_COLLECTION // matchId = PaymentCollection.id (pay at hub, by bank)
+  MANUAL_INVOICE_PAYMENT // matchId = ManualInvoice.id
+  UPLOADED_INVOICE_PAYMENT // matchId = Invoice.id
+  VENDOR_PAYMENT // matchId = VendorPayment.id
+  VENDOR_RECHARGE // matchId = VendorWalletTxn.id
+  COD_REMITTANCE // courier remitting COD it collected; partyId = Vendor.id
+  COD_PAYOUT // we pay a customer the COD collected for them; partyId = Org.id
+  CASH_DEPOSIT // cash in hand paid into the bank
+  BANK_CHARGES
+  TRANSFER // between our own accounts
+  OTHER // anything else, with a note
+}
+
+model BankLine {
+  id String @id @default(cuid())
+
+  bankAccountId String
+  bankAccount   BankAccount         @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  importId      String?
+  import        BankStatementImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
+
+  date        DateTime
+  description String
+  reference   String?
+  /// Positive = money in, negative = money out.
+  amount      Decimal  @db.Decimal(14, 2)
+  /// The running balance the statement printed, when it has one.
+  balance     Decimal? @db.Decimal(14, 2)
+
+  /// date + amount + description + reference + balance, hashed. Overlapping
+  /// statements add each row once.
+  dedupeKey String
+
+  status  BankLineStatus @default(UNMATCHED)
+  kind    BankLineKind?
+  matchId String?
+  /// The vendor or org a COD line belongs to.
+  partyId String?
+  note    String?
+  ruleId  String?
+
+  matchedAt     DateTime?
+  matchedByName String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([bankAccountId, dedupeKey])
+  @@index([bankAccountId, date])
+  @@index([status])
+  @@index([kind, matchId])
+}
+
+/// Learned from the boss's own choices: "a line whose description contains
+/// ARAMEX, money out, is a payment to Aramex". Applied to new lines that no
+/// record matched.
+model BankMatchRule {
+  id String @id @default(cuid())
+
+  bankAccountId String?
+  bankAccount   BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+
+  /// Case-insensitive text the description must contain.
+  contains  String
+  /// "IN" or "OUT".
+  direction String
+  kind      BankLineKind
+  /// Vendor for VENDOR_PAYMENT / VENDOR_RECHARGE / COD_REMITTANCE, org for COD_PAYOUT.
+  partyId   String?
+  note      String?
+  active    Boolean      @default(true)
+  hits      Int          @default(0)
+
+  createdByName String?
+  createdAt     DateTime @default(now())
+}
+
+/// One Razorpay settlement: the net amount that landed in the bank.
+model RazorpaySettlement {
+  id        String    @id // Razorpay's setl_ id
+  amount    Decimal   @db.Decimal(14, 2) // net, rupees
+  fees      Decimal   @default(0) @db.Decimal(14, 2) // incl. GST on fees
+  tax       Decimal   @default(0) @db.Decimal(14, 2) // GST on fees
+  utr       String?
+  status    String
+  settledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items RazorpaySettlementItem[]
+
+  @@index([settledAt])
+}
+
+/// One payment, refund or adjustment inside a settlement, from Razorpay's
+/// recon report. Fees here are what the ledger charges against margin.
+model RazorpaySettlementItem {
+  id           String              @id // Razorpay entity id: pay_, rfnd_, adj_
+  type         String // payment, refund, adjustment, transfer
+  settlementId String?
+  settlement   RazorpaySettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  amount       Decimal             @db.Decimal(14, 2) // gross, rupees
+  fee          Decimal             @default(0) @db.Decimal(14, 2) // incl. GST
+  tax          Decimal             @default(0) @db.Decimal(14, 2)
+  /// Credit to us (payment) or debit (refund, adjustment), net of fee.
+  credit       Decimal             @default(0) @db.Decimal(14, 2)
+  debit        Decimal             @default(0) @db.Decimal(14, 2)
+  method       String?
+  orderId      String?
+  /// When the payment was made (its fee counts in that month).
+  occurredAt   DateTime
+  settledAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([settlementId])
+  @@index([occurredAt])
+}
+
+/// When each Razorpay day was last pulled, so a sync resumes where it stopped.
+model RazorpaySyncDay {
+  day      String   @id // "2026-12-26", IST
+  items    Int      @default(0)
+  syncedAt DateTime @default(now())
 }
